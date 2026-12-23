@@ -46,3 +46,7 @@ Funziona anche con gamepad e comandi a schermo su telefono.
 ## Nota
 
 Maschere e costumi sono una stilizzazione, non una riproduzione fedele dei Mamuthones e degli Issohadores di Mamoiada.
+
+## Licenza
+
+[MIT](LICENSE)
