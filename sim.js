@@ -1,0 +1,404 @@
+'use strict';
+// Rintocco: livello e fisica. Nessun accesso al DOM, così si può simulare anche in Node.
+// Misure in "tile" (1 tile = 40 unità). La y cresce verso il basso.
+const T = 40, GW = 450, GH = 68, OY = 4, DT = 1 / 120;
+const SEA = (54 + OY) * T;                 // superficie del mare di nuvole
+const ZX = 326 * T;                        // da qui in poi: la notte dei fuochi
+const bw = S => S.who ? 32 : 22, bh = S => S.who ? 46 : 34;   // corpo: 0 = Eco, 1 = Mamuthone
+const ABIL = { DOUBLE: 1, DASH: 2, GLIDE: 4, BRIDGE: 8 };
+
+const LV = (() => {
+  const g = new Uint8Array(GW * GH);
+  const R = (x, y, w, h, v = 1) => {
+    for (let j = Math.max(0, y + OY); j < Math.min(GH, y + OY + h); j++)
+      for (let i = x; i < x + w; i++) g[j * GW + i] = v;
+  };
+  // A. Il davanzale: correre e saltare
+  R(0, -4, 2, 70); R(0, 40, 22, 30); R(9, 38, 4, 2); R(16, 37, 6, 4);
+  R(25, 38, 12, 30); R(31, 36, 6, 2); R(41, 36, 10, 30);
+  // B. Il pozzo: salto a parete
+  R(63, 34, 27, 34); R(69, 20, 2, 11); R(74, 22, 16, 46); R(60, 27, 3, 1);
+  // C. Le isole: doppio salto
+  R(97, 21, 5, 3); R(106, 18, 5, 3); R(115, 20, 14, 48); R(140, 10, 14, 58);
+  // D. La gola: scatto
+  R(154, 30, 29, 38); R(160, -4, 34, 26); R(157, -4, 3, 3);
+  R(177, 22, 1, 8, 2); R(188, 30, 2, 1);
+  // D2. L'arpa: scia-ponte
+  R(195, 28, 13, 40); R(227, 28, 7, 1); R(238, 19, 6, 1);
+  R(265, 28, 14, 40);
+  // E. La salita: planata
+  R(286, 20, 4, 1); R(299, 15, 3, 1); R(302, 6, 20, 62); R(320, -4, 2, 12);
+  // F. La notte dei fuochi (3, 4 = muri che cedono solo alla carica; 9 = cancello)
+  R(322, -4, 8, 68); R(330, 30, 57, 40); R(356, -4, 12, 28); R(360, 24, 1, 6, 3);
+  R(374, -4, 8, 28); R(377, 24, 1, 6, 9); R(397, 30, 53, 40);
+  R(416, -4, 5, 28); R(418, 24, 1, 6, 4); R(448, -4, 2, 70);
+  const px = (x, y) => ({ x: x * T, y: (y + OY) * T });
+  const notes = [];
+  const arc = (x0, y0, x1, y1, n, h = 0) => {
+    for (let i = 0; i < n; i++) {
+      const k = n > 1 ? i / (n - 1) : 0;
+      notes.push(px(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k - 4 * h * k * (1 - k)));
+    }
+  };
+  arc(10, 36.8, 12, 36.8, 3); arc(21, 35.5, 26, 36, 4, 1.6); arc(37, 34.2, 41, 34.2, 4, 1.4);
+  arc(54.5, 33.4, 56.5, 33.4, 2); arc(59.5, 32.4, 61.5, 32.4, 2); arc(72.5, 30, 72.5, 21, 5);
+  arc(60.6, 25.4, 62.4, 25.4, 3); arc(91, 19, 96.5, 19, 5, 2); arc(107, 16.2, 110, 16.2, 3);
+  arc(111.5, 16.5, 115, 17.5, 3, 1); arc(132, 15.4, 133, 15.4, 2); arc(136, 12.4, 138, 12.4, 3);
+  arc(131.6, 9, 133.4, 9, 3); arc(156.5, 13, 156.5, 27, 5); arc(164.5, 26.5, 171.5, 26.5, 5, 1);
+  arc(179.5, 28.5, 181.5, 28.5, 3); arc(183.5, 27, 188, 27.5, 3, 1); arc(190.5, 27, 194.5, 25.5, 3, 1);
+  arc(282.5, 40, 282.5, 20, 6); arc(292.5, 16.4, 293.5, 16.4, 2); arc(296.5, 14.4, 297.5, 14.4, 2);
+  arc(291.5, 13, 291.5, 4, 4);
+  // le note nuove vanno in fondo: i salvataggi usano l'indice
+  arc(209, 26, 215, 24.5, 4, 1.5); arc(218, 24.5, 225, 26, 4, 1.5); arc(235, 24, 237.5, 19, 4); arc(246, 16, 262, 24, 7, 2);
+  return {
+    g, notes,
+    start: px(5, 40),
+    bells: [
+      { ...px(84, 22), ab: ABIL.DOUBLE, size: 1 }, { ...px(148, 10), ab: ABIL.DASH, size: 1 },
+      { ...px(273, 28), ab: ABIL.GLIDE | ABIL.BRIDGE, size: 1 }, { ...px(312, 6), ab: 0, size: 2.4 },
+    ],
+    // campanelle: suonandole appaiono le piattaforme d'eco
+    chimes: [{ ...px(48.5, 36), k: 0 }, { ...px(126.5, 20), k: 1 }, { ...px(288, 20), k: 2 }],
+    harp: px(202, 28),
+    echoes: [[54, 35, 3, 0], [59, 34, 3, 0], [131, 17, 3, 1], [135.5, 14, 3, 1], [131, 10.6, 3, 1], [292, 18, 2.5, 2], [296, 16, 2.5, 2]]
+      .map(([x, y, w, c]) => ({ ...px(x, y), w: w * T, c })),
+    spikes: [[165, 30, 6], [28.6, 38, 1.6]].map(([x, y, w]) => ({ ...px(x, y), w: w * T })),
+    // posizione dei Silenzi: funzione pura del tempo
+    foes: [
+      { ...px(121, 20), ax: 3.2 * T, ay: 0, w: .9 }, { ...px(174, 30), ax: 1.6 * T, ay: 0, w: 1.3 },
+      { ...px(185.7, 26), ax: 0, ay: 1.6 * T, w: 1.6 }, { ...px(192.5, 25), ax: 0, ay: 1.8 * T, w: 1.4 },
+      { ...px(254, 21), ax: 0, ay: 2 * T, w: 1.2 }, { ...px(365.2, 30), ax: 1.3 * T, ay: 0, w: 1.1 }, { ...px(427, 30), ax: 2.4 * T, ay: 0, w: 1 },
+    ],
+    drafts: [[280.3, 18.5, 4.4, 36], [290, 3, 3.4, 13]].map(([x, y, w, h]) => ({ ...px(x, y), w: w * T, h: h * T })),
+    fires: [336, 370, 385, 399.5, 423.5].map(x => px(x, 30)), pyre: px(435, 30), mam: px(349, 30),
+    // anelli a cui l'Issohadore aggancia il laccio
+    hooks: [[93, 13], [112, 11.5], [212, 20.5], [219.5, 20.5], [236, 17], [248, 13], [256, 14.5], [392, 22.5]].map(([x, y]) => px(x, y)),
+    plate: { ...px(371.5, 30), w: 2 * T }, lever: px(380, 30), wind: { ...px(402, -4), w: 12 * T, h: 34 * T },
+    tideFrom: { ...px(286, 20) }, tideTop: (9 + OY) * T,
+  };
+})();
+
+const K = {
+  run: 340, acc: 4200, air: .65, rise: 1884, fall: 3100, jump: 716, cut: .45, maxFall: 860,
+  dbl: 640, coyote: 12, buffer: 15, dash: 920, dashT: 19, dashCd: 30, wallSlide: 130,
+  wjx: 350, wjy: 660, wjLock: 18, glide: 95, lift: 400, chime: 6.5, tide: 48,
+  mam: { run: 232, acc: 2300, jump: 570, charge: 560, chargeT: 40, ring: 70 }, windMam: -80,
+  bridge: 2.8, bridgeAhead: 11,            // durata in secondi, punti (da 14 unità) davanti ai piedi
+};
+// Ogni personaggio ha una mossa sua: Eco le pareti e il ponte, la jana l'aria, il cavallino la corsa,
+// l'Issohadore il laccio (sa soha), che prende il posto della scia-ponte
+const HK = [
+  { run: 340, gallop: 0, dashT: 19, dbl: 640, slide: 45, glide: 95, flutter: 0, bridge: 4.2, wind: -640 },
+  { run: 315, gallop: 0, dashT: 19, dbl: 640, slide: 130, glide: 58, flutter: 40, bridge: 2.8, wind: -640 },
+  { run: 340, gallop: 100, dashT: 25, dbl: 600, slide: 130, glide: 95, flutter: 0, bridge: 2.8, wind: -760 },
+  { run: 340, gallop: 0, dashT: 19, dbl: 640, slide: 130, glide: 95, flutter: 0, bridge: 2.8, wind: -640 },
+];
+const ROPE = { range: 8.6 * T, len: 4.4 * T, reel: 420, acc: 1000, pull: 16 * T, pullT: .95 };
+const NEVER = -1e9;
+
+function newState(cp = -1, harp = false) {
+  harp = harp && cp === 1;
+  const p = cp < 0 ? LV.start : harp ? LV.harp : LV.bells[cp];
+  let ab = harp ? ABIL.BRIDGE : 0; for (let i = 0; i <= cp; i++) ab |= LV.bells[i].ab;
+  return {
+    t: 0, tick: 0, x: p.x, y: p.y, px: p.x, py: p.y, vx: 0, vy: 0, face: 1, ground: false, wall: 0,
+    lastG: NEVER, lastP: NEVER, lastW: NEVER, wDir: 0, air: 1, dashOk: true, dash: 0, dashCd: 0, lock: 0, gliding: false,
+    pj: false, pd: false, inv: 0, dead: 0, hold: 0, kind: 0, gal: 0, fl: 0, hk: -1, rl: 0, pull: null, hp: 4, ab, bells: (1 << (cp + 1)) - 1, cp, sx: p.x, sy: p.y,
+    who: 0, duo: false, o: null, zone: false, fire: 0, brk: 0, gate: false, sw: false, ringCd: 0, rang: 0, ps: false, passive: false, onHead: false,
+    ch: LV.chimes.map(() => 0), broke: cp >= 2 || harp, path: [], br: null, brT: 0, brOk: true, onBr: false, pb: false, foeDead: 0, tide: 0, win: false, ev: [], fast: false,
+  };
+}
+// Campi che appartengono al singolo corpo: chi non è in uso li conserva in S.o
+const NOIN = { l: false, r: false, j: false, d: false, b: false };
+function swapBody(S) {                     // scritto per esteso perché gira a ogni passo
+  const o = S.o;
+  S.o = { x: S.x, y: S.y, px: S.px, py: S.py, vx: S.vx, vy: S.vy, face: S.face, ground: S.ground, wall: S.wall, lastG: S.lastG, lastP: S.lastP, lastW: S.lastW, wDir: S.wDir, air: S.air, dashOk: S.dashOk, dash: S.dash, dashCd: S.dashCd, lock: S.lock, gliding: S.gliding, pj: S.pj, pd: S.pd, pb: S.pb, onBr: S.onBr, onHead: S.onHead, sx: S.sx, sy: S.sy };
+  S.x = o.x; S.y = o.y; S.px = o.px; S.py = o.py; S.vx = o.vx; S.vy = o.vy; S.face = o.face; S.ground = o.ground; S.wall = o.wall; S.lastG = o.lastG; S.lastP = o.lastP; S.lastW = o.lastW; S.wDir = o.wDir; S.air = o.air; S.dashOk = o.dashOk; S.dash = o.dash; S.dashCd = o.dashCd; S.lock = o.lock; S.gliding = o.gliding; S.pj = o.pj; S.pd = o.pd; S.pb = o.pb; S.onBr = o.onBr; S.onHead = o.onHead; S.sx = o.sx; S.sy = o.sy;
+  S.who ^= 1;
+}
+function newBody(x, y, face = 1) { return { x, y, px: x, py: y, vx: 0, vy: 0, face, ground: true, wall: 0, lastG: NEVER, lastP: NEVER, lastW: NEVER, wDir: 0, air: 1, dashOk: true, dash: 0, dashCd: 0, lock: 0, gliding: false, pj: false, pd: false, pb: false, onBr: false, onHead: false, sx: x, sy: y }; }
+function newZone() { const S = newState(2); S.zone = true; S.ab = 15; S.bells = 0; const p = LV.fires[0]; S.x = S.px = S.sx = p.x; S.y = S.py = S.sy = p.y; return S; }
+// x = centro del corpo, y = piedi
+function solidAt(S, i, j) {
+  if (i < 0 || i >= GW) return 1;
+  if (j < 0) return LV.g[i] === 1 ? 1 : 0;
+  if (j >= GH) return 0;
+  const v = LV.g[j * GW + i];
+  return v === 2 && S.broke || v === 9 && S.gate || (v === 3 || v === 4) && S.brk >> v - 3 & 1 ? 0 : v;
+}
+function hits(S, x, y) {
+  const PW = bw(S), PH = bh(S);
+  const a = Math.floor((x - PW / 2) / T), b = Math.floor((x + PW / 2 - .01) / T);
+  const c = Math.floor((y - PH) / T), d = Math.floor((y - .01) / T);
+  let r = 0;
+  for (let j = c; j <= d; j++) for (let i = a; i <= b; i++) r = Math.max(r, solidAt(S, i, j));
+  return r;
+}
+const foePos = (f, t) => ({ x: f.x + Math.sin(t * f.w) * f.ax, y: f.y - (f.ay ? 0 : 0) + Math.sin(t * f.w) * f.ay });
+
+// Altezza del ponte sotto x, tra y0 e y1 (la più vicina a y). I tratti troppo ripidi non reggono.
+function bridgeAt(S, x, y, y0, y1) {
+  if (!(S.brT > 0)) return null; let best = null; const p = S.br;
+  for (let i = 1; i < p.length; i++) {
+    const [ax, ay] = p[i - 1], [bx, by] = p[i], dx = bx - ax; if (Math.abs(dx) < .5 || Math.abs(by - ay) > 2.3 * Math.abs(dx)) continue;
+    const k = (x - ax) / dx; if (k < 0 || k > 1) continue; const v = ay + (by - ay) * k;
+    if (v >= y0 && v <= y1 && (best === null || Math.abs(v - y) < Math.abs(best - y))) best = v;
+  }
+  return best;
+}
+function emit(S, n, a) { if (!S.fast && !S.passive) S.ev.push([n, S.x, S.y, a]); }
+function hurt(S, kind) {
+  if (S.dead > 0 || S.hold > 0) return;
+  if (kind === 'foe') {
+    if (S.inv > 0) return;
+    S.inv = 1.2; S.vy = -430; S.vx = -S.face * 320; S.lock = 22; S.dash = 0;
+  }
+  if (kind !== 'tide') S.hp--;
+  emit(S, 'hurt', kind);
+  if (kind !== 'foe' || S.hp <= 0) { S.dead = .6; S.vx = S.vy = 0; S.dash = 0; }
+}
+function respawn(S) {
+  if (S.zone && S.hp <= 0) {               // entrambi all'ultimo falò
+    const p = LV.fires[S.fire]; S.hp = 4; S.foeDead = 0; S.sx = p.x; S.sy = p.y;
+    if (S.duo) S.o = newBody(p.x + (S.who ? 40 : -40), p.y);
+  } else if (S.hp <= 0) {
+    const p = S.cp < 0 ? LV.start : S.cp === 1 && (S.ab & ABIL.BRIDGE) ? LV.harp : LV.bells[S.cp];
+    S.sx = p.x; S.sy = p.y; S.hp = 4; S.foeDead = 0; S.tide = 0;
+  } else if (S.tide) S.tide = LV.tideFrom.y + 15 * T;
+  S.x = S.px = S.sx; S.y = S.py = S.sy; S.vx = S.vy = 0; S.inv = 1; S.ch = S.ch.map(() => 0);
+  S.lastP = S.lastG = S.lastW = NEVER; S.gliding = false;
+  S.hk = -1; S.pull = null; S.path = []; S.br = null; S.brT = 0; S.brOk = true; S.onBr = false;
+  emit(S, 'respawn');
+}
+
+// Un passo fisso da 1/120 s. I = {l, r, j, d, b, s}
+function step(S, I) {
+  S.t += DT; S.tick++;
+  for (let i = 0; i < S.ch.length; i++) if (S.ch[i] > 0) S.ch[i] = Math.max(0, S.ch[i] - DT);
+  if (S.inv > 0) S.inv -= DT;
+  if (S.ringCd > 0) S.ringCd--;
+  if (S.brT > 0) { S.brT -= DT; if (S.brT <= 0) { S.brT = 0; S.br = null; S.onBr = false; } }
+  if (S.dead > 0) { S.px = S.x; S.py = S.y; if (S.o) S.o = { ...S.o, px: S.o.x, py: S.o.y }; S.dead -= DT; if (S.dead <= 0) respawn(S); S.pj = I.j; S.pd = I.d; S.pb = !!I.b; S.ps = !!I.s; return; }
+  if (I.s && !S.ps && S.duo && !(S.hold > 0)) { S.hk = -1; swapBody(S); S.pj = I.j; S.pd = I.d; S.pb = !!I.b; S.lastP = NEVER; S.o.dash = 0; if (S.o.ground) S.o.vx = 0; emit(S, 'swap'); }
+  S.ps = !!I.s;
+  body(S, I);
+  if (S.pull) {                            // il Mamuthone vola appeso alla fune
+    const p = { ...S.pull }, o = S.o; p.t = Math.min(1, p.t + DT / ROPE.pullT); const [x, y] = pullAt(p, p.t); S.o = { ...o, px: o.x, py: o.y, x, y, vx: 0, vy: 0, ground: p.t >= 1, face: Math.sign(p.x1 - p.x0) }; S.pull = p.t >= 1 ? null : p;
+    if (!S.pull) { S.o.sx = x; S.o.sy = y; emit(S, 'pulled'); }
+  }
+  const o = S.o, w = LV.wind;              // se è fermo a terra e al riparo non serve simularlo
+  if (S.duo && !S.pull && !(o.ground && o.vx === 0 && o.vy === 0 && o.x === o.px && o.y === o.py && !o.dash && !o.onBr && !o.onHead && !(o.x > w.x && o.x < w.x + w.w))) { // l'altro resta nel mondo: gravità, vento, spalle
+    S.passive = true; swapBody(S); body(S, NOIN);
+    if (S.y > SEA + 60) { S.x = S.px = S.sx; S.y = S.py = S.sy; S.vx = S.vy = 0; }
+    swapBody(S); S.passive = false;
+  }
+  if (S.hold > 0) S.hold -= DT;
+  world(S);
+}
+const headY = S => S.o.y - 50;             // le spalle del Mamuthone
+// l'anello migliore a portata: davanti e più in alto
+function hookFor(S) {
+  let best = -1, bd = 1e9;
+  LV.hooks.forEach((h, i) => { const dx = h.x - S.x, d = Math.hypot(dx, h.y - S.y + 20); if (d < ROPE.range && h.y < S.y - 50 && d + (dx * S.face < -20 ? 200 : 0) < bd) { bd = d + (dx * S.face < -20 ? 200 : 0); best = i; } });
+  return best;
+}
+// si può tirare il Mamuthone? Serve la via libera lungo l'arco e un punto d'arrivo solido
+const pullAt = (p, u) => [p.x0 + (p.x1 - p.x0) * u, p.y0 + (p.y1 - p.y0) * u - 4 * p.h * u * (1 - u)];
+function pullFor(S) {
+  const o = S.o, d = o.x - S.x; if (S.who || !S.duo || !S.ground || S.onHead || !o.ground || Math.abs(d) > ROPE.pull || Math.abs(d) < 2 * T || Math.abs(o.y - S.y) > 4 * T) return null;
+  const j = Math.floor((S.y + 4) / T), at = x => solidAt(S, Math.floor((x - 15) / T), j) && solidAt(S, Math.floor((x + 15) / T), j), x1 = [S.x + Math.sign(d) * 44, S.x].find(at); if (x1 === undefined) return null;
+  const p = { x0: o.x, y0: o.y, x1, y1: S.y, h: 26 + Math.abs(d) * .16, t: 0 }; S.who = 1; let ok = true;
+  for (let i = 0; i <= 40 && ok; i++) if (hits(S, ...pullAt(p, i / 40))) ok = false;
+  S.who = 0; return ok ? p : null;
+}
+function body(S, I) {
+  const eco = !S.who, M = K.mam, Q = HK[S.kind], RUN = eco ? Q.run + Q.gallop * Math.max(0, Math.min(1, (S.gal - 40) / 40)) : M.run, PW = bw(S), PH = bh(S);
+  S.px = S.x; S.py = S.y;
+  if (S.passive && eco && S.onHead) {      // Eco in spalla segue il Mamuthone
+    const nx = S.x + S.o.x - S.o.px, ny = headY(S);
+    if (Math.abs(nx - S.o.x) < 26 && !hits(S, nx, ny)) { S.x = nx; S.y = ny; S.vx = S.vy = 0; S.face = S.o.face; S.ground = true; S.brOk = true; S.lastG = S.tick; return; }
+    S.onHead = false;
+  }
+  let l = I.l, r = I.r, j = I.j, d = I.d, b = !!I.b;
+  if (S.hold > 0) l = r = j = d = b = false;
+  const jp = j && !S.pj, jr = !j && S.pj, dp = d && !S.pd, bp = b && !S.pb;
+  S.pj = j; S.pd = d; S.pb = b;
+  const dir = (r ? 1 : 0) - (l ? 1 : 0);
+  if (jp) S.lastP = S.tick;
+  if (S.lock > 0) S.lock--;
+  if (S.dashCd > 0) S.dashCd--;
+
+  // scia-ponte: gli ultimi istanti del percorso, più un breve tratto in avanti, diventano solidi
+  if (eco && S.tick % 4 === 0) S.path = [...S.path.slice(-32), [S.x, S.y]];
+  if (!eco && bp && !S.ringCd) {           // scuote i campanacci: il ponte di Eco si rinnova
+    S.ringCd = M.ring; S.rang = S.t; if (S.brT > 0) S.brT = Q.bridge; emit(S, 'ring');
+  }
+  if (eco && S.kind === 3) {
+    if (bp && S.hk < 0) {
+      const h = hookFor(S);
+      if (h >= 0) { S.hk = h; S.rl = Math.hypot(LV.hooks[h].x - S.x, LV.hooks[h].y - S.y + 20); S.air = 1; S.dash = 0; S.gliding = false; S.lock = 0; S.lastP = NEVER; emit(S, 'hook', h); }
+      else { const p = pullFor(S); if (p) { S.pull = p; S.hold = ROPE.pullT; S.vx = 0; S.face = Math.sign(p.x0 - S.x) || S.face; emit(S, 'pull'); } else emit(S, 'miss'); }
+    } else if (S.hk >= 0 && (!b || jp || dp)) {   // lascia: conserva lo slancio, e con Salto si dà la spinta
+      S.hk = -1; S.lock = 14; S.dashOk = true; S.air = 1; if (jp) { S.vy = Math.min(S.vy, 0) * .4 - 560; S.lastP = NEVER; } emit(S, 'unhook');
+    }
+  }
+  if (eco && S.kind !== 3 && bp && (S.ab & ABIL.BRIDGE) && S.brOk && !S.ground) {
+    const p = [...S.path, [S.x, S.y]];
+    for (let i = 1; i <= K.bridgeAhead; i++) { const ex = S.x + S.face * i * 14; if (hits(S, ex, S.y - 1)) break; p.push([ex, S.y]); }
+    S.br = p; S.brT = Q.bridge; S.brOk = false; S.dash = 0; S.vy = 0; S.gliding = false; S.lock = 0; S.vx = Math.max(-K.run, Math.min(K.run, S.vx));
+    emit(S, 'bridge');
+  }
+  // scatto
+  if (dp && (eco ? S.ab & ABIL.DASH : S.ground) && S.dashOk && !S.dashCd && !S.dash) {
+    S.dash = eco ? Q.dashT : M.chargeT; S.dashOk = false; S.dashCd = K.dashCd + S.dash; S.lock = 0;
+    if (S.wall && !S.ground) S.face = -S.wall; else if (dir) S.face = dir;
+    emit(S, eco ? 'dash' : 'charge');
+  }
+  if (S.dash > 0) {
+    S.dash--; S.vx = S.face * (eco ? K.dash : M.charge); S.vy = 0; S.gliding = false;
+    if (!S.dash) S.vx = S.face * RUN;
+  } else if (eco && S.hk >= 0) {            // pendolo: gravità, spinta di lato, poi la fune riporta sul cerchio
+    const h = LV.hooks[S.hk]; S.rl = Math.max(Math.min(S.rl, ROPE.len), S.rl - ROPE.reel * DT);
+    if (dir) S.face = dir; S.vx += dir * ROPE.acc * DT; S.vy += K.rise * DT; const sp = Math.hypot(S.vx, S.vy); if (sp > 760) { S.vx *= 760 / sp; S.vy *= 760 / sp; }
+    const nx = S.x + S.vx * DT - h.x, ny = S.y - 20 + S.vy * DT - h.y, d = Math.hypot(nx, ny);
+    if (d > S.rl) { S.vx = (h.x + nx / d * S.rl - S.x) / DT; S.vy = (h.y + ny / d * S.rl + 20 - S.y) / DT; }
+  } else {
+    if (!S.lock) {
+      if (dir) S.face = dir;
+      const a = (eco ? K.acc : M.acc) * (S.ground ? 1 : K.air) * DT, goal = dir * RUN;
+      S.vx += Math.max(-a, Math.min(a, goal - S.vx));
+    }
+    // salto: prima terra, poi parete, poi aria
+    let jumped = false;
+    if (S.tick - S.lastP <= K.buffer) {
+      if (S.tick - S.lastG <= K.coyote) { S.vy = -(eco ? K.jump : M.jump); jumped = true; emit(S, 'jump'); }
+      else if (eco && S.tick - S.lastW <= K.coyote) {
+        S.vy = -K.wjy; S.vx = -S.wDir * K.wjx; S.face = -S.wDir; S.lock = K.wjLock; S.air = 1; jumped = true; emit(S, 'wjump', S.wDir);
+      } else if (eco && (S.ab & ABIL.DOUBLE) && S.air > 0 && jp) { S.vy = -Q.dbl; S.air--; jumped = true; emit(S, 'djump'); }
+      if (jumped) { S.lastP = S.lastG = S.lastW = NEVER; if (!j) S.vy *= K.cut; }
+    }
+    if (!jumped && jr && S.vy < 0) S.vy *= K.cut;
+    let gr = S.vy > 0 ? K.fall : K.rise;
+    if (j && Math.abs(S.vy) < 170) gr *= .5;
+    S.vy = Math.min(S.vy + gr * DT, K.maxFall);
+    if (eco && S.wall && !S.ground && S.vy > Q.slide && dir === S.wall) S.vy = Q.slide;
+    // planata e correnti
+    const was = S.gliding;
+    const full = !!(S.ab & ABIL.GLIDE), G = full ? Q.glide : 110; // la jana fluttua un attimo già prima della terza campana
+    S.gliding = eco && (full || S.fl > 0) && j && !S.ground && !jumped && (S.vy > 40 || was);
+    if (S.gliding) {
+      let up = false; if (!full) S.fl--;
+      if (full) for (const w of LV.drafts) if (S.x > w.x && S.x < w.x + w.w && S.y > w.y && S.y < w.y + w.h) up = true;
+      if (up) S.vy = Math.max(-K.lift, S.vy - (S.vy > 0 ? 6000 : 3800) * DT);
+      else if (S.vy > G) S.vy = Math.max(G, S.vy - 5200 * DT);
+      if (!was) emit(S, 'glide');
+    }
+  }
+
+  // movimento orizzontale
+  const q = LV.wind, windy = S.x > q.x && S.x < q.x + q.w && S.y > q.y && S.y < q.y + q.h + 4 && !(eco && S.onHead), push = windy ? (eco ? Q.wind : K.windMam) : 0;
+  const mv = S.vx + push; let nx = S.x + mv * DT, h = hits(S, nx, S.y);
+  if (h === 2 && S.dash > 0) { S.broke = true; emit(S, 'break'); h = hits(S, nx, S.y); }
+  if (h > 2 && h < 9 && !eco && S.dash > 0) { S.brk |= 1 << h - 3; emit(S, 'smash', nx); h = hits(S, nx, S.y); }
+  if (h) {
+    const s = Math.sign(mv);
+    nx = s > 0 ? Math.floor((nx + PW / 2) / T) * T - PW / 2 : Math.ceil((nx - PW / 2) / T) * T + PW / 2;
+    if (hits(S, nx, S.y)) nx = S.x;
+    S.vx = 0; S.gal = 0; if (S.dash > 1) S.dash = 0;
+  }
+  S.x = nx;
+  // movimento verticale
+  const vy0 = S.vy; let ny = S.y + S.vy * DT; const wasG = S.ground; S.ground = false;
+  if (hits(S, S.x, ny)) {
+    if (S.vy >= 0) { ny = Math.floor(ny / T) * T; S.ground = true; S.vy = 0; }
+    else {
+      let ok = false;                      // correzione degli spigoli sul soffitto
+      for (let o = 2; o <= 14 && !ok; o += 2) for (const s of [1, -1]) if (!hits(S, S.x + s * o, ny)) { S.x += s * o; ok = true; break; }
+      if (!ok) { ny = Math.ceil((ny - PH) / T) * T + PH; S.vy = 0; }
+    }
+  }
+  let echo = false; S.onHead = false;
+  if (eco && S.duo && !S.ground && S.vy >= 0 && Math.abs(S.x - S.o.x) < 25) {
+    const hy = headY(S); if (S.y <= hy + .01 && ny >= hy && !hits(S, S.x, hy)) { ny = hy; S.ground = true; S.vy = 0; S.onHead = echo = true; }
+  }
+  if (!S.ground && S.vy >= 0) for (const e of LV.echoes) {
+    if (S.ch[e.c] > 0 && S.x + PW / 2 > e.x && S.x - PW / 2 < e.x + e.w && S.y <= e.y + .01 && ny >= e.y) { ny = e.y; S.ground = true; S.vy = 0; echo = true; }
+  }
+  const onBr = S.onBr; S.onBr = false;
+  if (!S.ground && S.brT > 0 && S.vy >= 0) {
+    const v = bridgeAt(S, S.x, S.y, S.y - (onBr ? 13 : .01), Math.max(ny, onBr ? S.y + 13 : ny));
+    if (v !== null && !hits(S, S.x, v)) { ny = v; S.ground = true; S.vy = 0; S.onBr = echo = true; }
+  }
+  S.y = ny;
+  if (S.ground) {
+    if (eco) { S.fl = Q.flutter; if (!S.onBr) S.brOk = true; }
+    S.lastG = S.tick; S.air = 1; if (!S.dash) S.dashOk = true; S.gliding = false;
+    if (!wasG && vy0 > 200) emit(S, 'land', vy0);
+  }
+  S.wall = 0;
+  if (!S.ground) for (const s of [1, -1]) if (hits(S, S.x + s * 3, S.y - 4) && hits(S, S.x + s * 3, S.y - 20)) S.wall = s;
+  if (S.wall && !S.dash) { S.lastW = S.tick; S.wDir = S.wall; S.dashOk = true; if (eco) S.fl = Q.flutter; }
+  if (eco && Q.gallop) {                   // il galoppo si prende correndo a terra e si conserva in salto
+    if (dir !== Math.sign(S.vx) || Math.abs(S.vx) < 250) S.gal = 0; else if (S.ground && S.gal < 80 && ++S.gal === 60) emit(S, 'gallop');
+  }
+
+  // ultimo appoggio sicuro
+  if (S.ground && !echo && !S.tide && S.tick % 12 === 0) {
+    const a = Math.floor(S.x / T), b = Math.floor((S.y + 4) / T);
+    if (solidAt(S, a - 1, b) && solidAt(S, a + 1, b) && !LV.spikes.some(s => S.x > s.x - 70 && S.x < s.x + s.w + 70 && Math.abs(S.y - s.y) < 60)
+      && !LV.foes.some((f, i) => !(S.foeDead >> i & 1) && Math.abs(f.x - S.x) < f.ax + 60 && Math.abs(f.y - S.y) < 90)) { S.sx = S.x; S.sy = S.y; }
+  }
+}
+function world(S) {
+  const PH = bh(S);
+  if (S.zone) {
+    for (let i = S.fire + 1; i < LV.fires.length; i++) if (Math.abs(S.x - LV.fires[i].x) < 40 && S.ground) { S.fire = i; S.hp = 4; emit(S, 'camp', i); }
+    if (!S.duo && Math.abs(S.x - LV.mam.x) < 52 && S.ground) { S.duo = true; S.o = newBody(LV.mam.x, LV.mam.y, -1); S.hold = 1.9; S.vx = 0; emit(S, 'wake'); }
+    if (S.duo) {
+      const m = S.who ? S : S.o, e = S.who ? S.o : S, on = b => Math.abs(b.x - LV.plate.x) < LV.plate.w / 2 + 12 && b.ground && Math.abs(b.y - LV.plate.y) < 6;
+      if (!S.sw && Math.abs(e.x - LV.lever.x) < 30) { S.sw = true; emit(S, 'lever'); }
+      const want = S.sw || on(m), gx = 377.5 * T, clear = Math.abs(S.x - gx) > 40 && Math.abs(S.o.x - gx) > 40;
+      if (want !== S.gate && (want || clear)) { S.gate = want; emit(S, 'gate', want); }
+      if (!S.win && S.t - S.rang < .1 && Math.abs(m.x - LV.pyre.x) < 5 * T && Math.abs(e.x - LV.pyre.x) < 5 * T) { S.win = true; S.hold = 99; S.vx = 0; emit(S, 'pyre'); }
+    }
+  }
+  // campanelle
+  for (let i = 0; i < LV.chimes.length; i++) {
+    const c = LV.chimes[i];
+    if (Math.abs(S.x - c.x) < 30 && S.y > c.y - 100 && S.y < c.y + 10) {
+      if (S.ch[i] < K.chime - .8) { emit(S, 'chime', i); S.ch[i] = K.chime; } else S.ch[i] = Math.max(S.ch[i], K.chime - .5);
+    }
+  }
+  // l'arpa
+  if (!(S.ab & ABIL.BRIDGE) && Math.abs(S.x - LV.harp.x) < 30 && S.y > LV.harp.y - 260 && S.y <= LV.harp.y + 2) {
+    S.ab |= ABIL.BRIDGE; S.hp = 4; S.hold = 1.3; S.vx = 0; S.dash = 0; S.sx = LV.harp.x; S.sy = LV.harp.y; emit(S, 'harp');
+  }
+  // grandi campane
+  for (let i = 0; i < 4; i++) {
+    const b = LV.bells[i];
+    if (!(S.bells >> i & 1) && Math.abs(S.x - b.x) < 34 * b.size && S.y > b.y - 260 && S.y <= b.y + 2) {
+      if (i === 3 && !S.ground) continue;
+      S.bells |= 1 << i; S.ab |= b.ab; S.hp = 4; S.hold = 1.9; S.vx = 0; S.dash = 0; S.tide = 0;
+      if (i < 3) { S.cp = i; S.sx = b.x; S.sy = b.y; } else S.win = true;
+      emit(S, 'bell', i);
+    }
+  }
+  // Silenzi
+  for (let i = 0; i < LV.foes.length; i++) {
+    if (S.foeDead >> i & 1) continue;
+    const f = foePos(LV.foes[i], S.t), dx = Math.abs(S.x - f.x), top = f.y - 40;
+    if (dx < 30 && S.y > top && S.y - PH < f.y) {
+      if (S.dash > 0) { S.foeDead |= 1 << i; S.dashOk = true; emit(S, 'pop', f); }
+      else if (S.vy > 60 && S.y < f.y - 12) { S.foeDead |= 1 << i; S.vy = -600; S.air = 1; S.dashOk = true; emit(S, 'pop', f); }
+      else hurt(S, 'foe');
+    }
+  }
+  for (const s of LV.spikes) if (S.x + 6 > s.x && S.x - 6 < s.x + s.w && S.y > s.y - 16 && S.y < s.y + 8) hurt(S, 'spike');
+  if (S.y > SEA + 60) hurt(S, 'fall');
+  // la marea del Silenzio
+  if (!S.tide && !S.win && !(S.bells >> 3 & 1) && S.ground && S.x > 286 * T && S.x < 290 * T && S.y <= LV.tideFrom.y + 1) {
+    S.tide = LV.tideFrom.y + 15 * T; S.sx = 287 * T; S.sy = LV.tideFrom.y; emit(S, 'tide');
+  }
+  if (S.tide) { S.tide = Math.max(LV.tideTop, S.tide - K.tide * DT); if (S.y > S.tide + 14) hurt(S, 'tide'); }
+}
+if (typeof module !== 'undefined') module.exports = { hookFor, pullFor, HK, newZone, swapBody, T, OY, LV, K, newState, step, hits, DT, ABIL };

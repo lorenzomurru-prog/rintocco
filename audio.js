@@ -1,0 +1,60 @@
+'use strict';
+// Rintocco: suono sintetizzato con WebAudio. La musica cresce a ogni campana risvegliata.
+const Snd = (() => {
+  let ac, master, mus, sfx, rev, wind, layer = 0, timer, beat = 0, next = 0; const vol = { mus: .7, sfx: .8 };
+  const SC = [0, 3, 5, 7, 10], f = n => 146.83 * 2 ** ((SC[((n % 5) + 5) % 5] + 12 * Math.floor(n / 5)) / 12);
+  const ok = () => ac && ac.state === 'running';
+  function start() {
+    if (ac) { ac.resume(); return; }
+    const C = window.AudioContext || window.webkitAudioContext; if (!C) return; ac = new C();
+    const comp = ac.createDynamicsCompressor(); master = ac.createGain(); master.gain.value = .75; master.connect(comp).connect(ac.destination);
+    mus = ac.createGain(); sfx = ac.createGain(); mus.connect(master); sfx.connect(master);
+    const n = ac.sampleRate * 3.4, ir = ac.createBuffer(2, n, ac.sampleRate); for (let k = 0; k < 2; k++) { const d = ir.getChannelData(k); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 2.8; }
+    rev = ac.createConvolver(); rev.buffer = ir; const rg = ac.createGain(); rg.gain.value = .32; rev.connect(rg).connect(master);
+    const nb = noise(4), ws = ac.createBufferSource(); ws.buffer = nb; ws.loop = true; const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 420; bp.Q.value = .7; wind = ac.createGain(); wind.gain.value = .05; ws.connect(bp).connect(wind).connect(mus); ws.start();
+    const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = .08; lg.gain.value = 220; lfo.connect(lg).connect(bp.frequency); lfo.start();
+    setVol(); next = ac.currentTime + .3; timer = setInterval(sched, 120); ac.resume();
+  }
+  const noise = s => { const b = ac.createBuffer(1, ac.sampleRate * s, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b; };
+  const setVol = () => { if (mus) { mus.gain.value = vol.mus ** 2; sfx.gain.value = vol.sfx ** 2; } };
+  function bell(fr, v, dur, bus = sfx, at = ac.currentTime) {
+    [[.5, .5, 1], [1, 1, .8], [1.2, .5, .6], [1.5, .25, .45], [2, .5, .42], [2.76, .25, .25], [4.07, .12, .14]].forEach(([r, a, d]) => {
+      const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = fr * r * (1 + (Math.random() - .5) * .002); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(v * a, at + .004); g.gain.exponentialRampToValueAtTime(.0001, at + dur * d); o.connect(g); g.connect(bus); g.connect(rev); o.start(at); o.stop(at + dur * d + .05);
+    });
+  }
+  function tone(type, a, b, dur, v, bus = sfx, at = ac.currentTime) { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(a, at); o.frequency.exponentialRampToValueAtTime(b, at + dur); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(v, at + .008); g.gain.exponentialRampToValueAtTime(.0001, at + dur); o.connect(g).connect(bus); o.start(at); o.stop(at + dur + .03); }
+  function hiss(a, b, dur, v, q = 1) { const s = ac.createBufferSource(); s.buffer = noise(dur + .05); const p = ac.createBiquadFilter(); p.type = 'bandpass'; p.Q.value = q; p.frequency.setValueAtTime(a, ac.currentTime); p.frequency.exponentialRampToValueAtTime(b, ac.currentTime + dur); const g = ac.createGain(); g.gain.setValueAtTime(v, ac.currentTime); g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + dur); s.connect(p).connect(g).connect(sfx); s.start(); }
+  function pad(n, dur, at) { for (const d of [-4, 5]) { const o = ac.createOscillator(), l = ac.createBiquadFilter(), g = ac.createGain(); o.type = 'sawtooth'; o.frequency.value = f(n); o.detune.value = d; l.type = 'lowpass'; l.frequency.value = 380 + layer * 170; g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(.034, at + dur * .4); g.gain.linearRampToValueAtTime(0, at + dur); o.connect(l).connect(g); g.connect(mus); g.connect(rev); o.start(at); o.stop(at + dur); } }
+  const ROOT = [[0, 3, 5], [-2, 2, 6], [-4, 3, 6], [-3, 1, 4]], MEL = [5, 7, 8, 7, 10, 9, 7, 5, 8, 7, 5, 4, 5, -99, 7, -99];
+  function sched() {
+    if (!ok()) return; if (next < ac.currentTime - 1) next = ac.currentTime + .1;
+    while (next < ac.currentTime + .4) {
+      const b = beat % 64, ch = ROOT[Math.floor(b / 16)]; if (b % 16 === 0) ch.forEach(n => pad(n, 8.6, next));
+      if (b % 8 === 0) tone('sine', f(ch[0] - 5), f(ch[0] - 5) * .995, 2.6, .12, mus, next);
+      if (layer > 0 && b % 2 === 0) { const n = ch[(b / 2) % 3] + 5; tone('triangle', f(n), f(n), .5, .035, mus, next); }
+      if ((layer > 1 || b % 4 === 0) && b % 2 === 0) { const n = MEL[(b / 2 + Math.floor(beat / 64) * 3) % 16]; if (n > -9 && Math.random() < .55 + layer * .12) bell(f(n), .035 + layer * .006, 1.8, mus, next); }
+      if (layer > 2 && b % 8 === 4) tone('sine', 110, 48, .32, .2, mus, next);
+      next += .5; beat++;
+    }
+  }
+  let streak = 0, lastN = 0;
+  return {
+    start, vol, setVol, layer: n => { layer = n; }, pause: p => ac && (p ? ac.suspend() : ac.resume()), get state() { return ac?.state; },
+    play(n, a) {
+      if (!ok()) return; const r = .94 + Math.random() * .12;
+      ({
+        jump: () => { tone('sine', 300 * r, 560 * r, .13, .1); hiss(900, 1800, .1, .05); }, wjump: () => { tone('sine', 260 * r, 620 * r, .14, .1); hiss(700, 1500, .12, .09); },
+        djump: () => { bell(f(10) * r, .05, .5); hiss(1400, 3000, .16, .07); }, dash: () => hiss(500, 3600, .26, .3, 1.4), land: () => { tone('sine', 120 * r, 58, .12, Math.min(.28, a / 3400)); hiss(420, 180, .09, .08); }, glide: () => hiss(500, 1100, .5, .07),
+        note: () => { const t = ac.currentTime; streak = t - lastN < 1.6 ? Math.min(streak + 1, 12) : 0; lastN = t; bell(f(8 + streak), .1, .9); },
+        chime: () => [5, 8, 10, 12].forEach((k, i) => bell(f(k), .13, 2.4, sfx, ac.currentTime + i * .07)), bell: () => { bell([73.4, 87.3, 98, 55][a], .55, a === 3 ? 11 : 7); bell([146.8, 174.6, 196, 110][a], .22, 6); if (a === 3) [0, 5, 7, 10, 12, 15].forEach((k, i) => bell(f(k), .14, 5, sfx, ac.currentTime + 1 + i * .28)); },
+        bridge: () => [5, 7, 9, 11, 13].forEach((k, i) => bell(f(k), .09, 1.6, sfx, ac.currentTime + i * .035)), strum: () => bell(f(5 + ((a % 8) + 8) % 8), .1, 1.1), harp: () => { for (let i = 0; i < 16; i++) bell(f(3 + i), .09, 2.6, sfx, ac.currentTime + i * .06); },
+        ring: () => { const v = typeof a === 'number' ? a : 1; for (let i = 0; i < 9; i++) bell((170 + Math.random() * 260), .1 * v, .5 + Math.random() * .4, sfx, ac.currentTime + Math.random() * .07); tone('sine', 82, 44, .3, .4 * v); }, stomp: () => { tone('sine', 88 * r, 46, .11, .2); for (let i = 0; i < 3; i++) bell((240 + Math.random() * 240), .025, .25, sfx, ac.currentTime + i * .015); },
+        hook: () => { hiss(900, 2600, .14, .3); bell(f(8), .1, .9, sfx, ac.currentTime + .05); }, unhook: () => hiss(1800, 700, .16, .2), miss: () => hiss(700, 300, .12, .12), pull: () => { hiss(700, 2400, .3, .35); tone('sine', 90, 180, .7, .2); }, pulled: () => { tone('sine', 110, 40, .3, .45); for (let i = 0; i < 6; i++) bell(170 + Math.random() * 240, .07, .5, sfx, ac.currentTime + i * .02); },
+        gallop: () => { hiss(300, 900, .25, .25); for (let i = 0; i < 4; i++) tone('sine', 120, 60, .07, .18, sfx, ac.currentTime + [0, .07, .14, .3][i]); }, swap: () => { bell(f(5), .08, .7); bell(f(10), .08, .9, sfx, ac.currentTime + .07); }, charge: () => { tone('sawtooth', 70, 120, .3, .16); hiss(200, 500, .35, .25); }, smash: () => { hiss(1500, 120, .7, .7, .5); tone('sine', 130, 34, .55, .5); },
+        wake: () => { tone('sine', 60, 36, 1.6, .5); for (let i = 0; i < 14; i++) bell(150 + Math.random() * 260, .09, 1.1, sfx, ac.currentTime + .3 + i * .06); }, lever: () => [5, 8, 10].forEach((k, i) => bell(f(k), .13, 1.8, sfx, ac.currentTime + i * .08)), gate: () => { hiss(220, 110, .6, .5, .7); tone('triangle', 90, 60, .5, .2); }, camp: () => { hiss(300, 1400, .7, .3); bell(f(5), .12, 2); bell(f(7), .1, 2, sfx, ac.currentTime + .1); },
+        pyre: () => { hiss(140, 1600, 2.2, .6, .5); [0, 3, 5, 8, 10].forEach((k, i) => bell(f(k), .18, 5, sfx, ac.currentTime + i * .22)); tone('sine', 70, 40, 1.4, .5); },
+        pop: () => { hiss(2400, 300, .3, .3); bell(f(7) * r, .12, 1); }, break: () => { hiss(1800, 140, .6, .6, .5); tone('sine', 160, 38, .5, .4); }, hurt: () => { tone('triangle', 240, 70, .35, .3); hiss(500, 120, .3, .22); }, respawn: () => bell(f(5), .07, 1), tide: () => { tone('sawtooth', 52, 36, 2.6, .28); hiss(120, 60, 2.4, .5, .6); }, step: () => hiss(260 * r, 170, .05, .045),
+      })[n]?.();
+    },
+  };
+})();

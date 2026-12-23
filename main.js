@@ -1,0 +1,261 @@
+'use strict';
+// Rintocco: ciclo di gioco, telecamera, effetti, comandi e interfaccia.
+{
+const $ = i => document.getElementById(i), cv = $('game'), c = cv.getContext('2d', { alpha: false });
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let S = newState(), mode = 'title', W = 1, H = 1, scale = 1, view = 1;
+const cam = { x: 0, y: 0, fx: S.x, fy: S.y, look: 0, zoom: 1 }, A = { phase: 0, sq: 0, sqv: 0 }, AM = { phase: 0, sq: 0, sqv: 0 }, now2 = () => S.who ? AM : A;
+let dawn = 0, ringK = 0, fireK = LV.fires.map(() => 0), last = null;
+let stage = 0, trauma = 0, stop = 0, now = 0, flash = 0, caveK = 0, playT = 0, falls = 0, got = new Uint8Array(LV.notes.length), nGot = 0, sinceHeal = 0;
+let parts = [], waves = [], trail = [], swing = LV.bells.map(() => ({ a: 0, v: 0 })), lit = LV.bells.map(() => 0), chSw = LV.chimes.map(() => 0);
+const opt = { shake: !reduce };
+
+// ---------- salvataggio ----------
+const KEY = 'rintocco-1'; let save = null;
+const read = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
+const valid = s => s && Number.isInteger(s.cp) && s.cp >= 0 && s.cp < 3 && Array.isArray(s.got) ? s : null;
+function store() { if (demo) return; save = { cp: S.cp, harp: !!(S.ab & 8), got: [...got], playT, falls }; try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { } }
+let demo = false;
+function begin(from) {
+  last = from; demo = !!from?.demo; S = from?.zone ? newZone() : newState(from ? from.cp : -1, !!from?.harp); S.kind = heroKind; dawn = ringK = 0; fireK.fill(0);
+  if (demo && !S.zone) { S.broke = true; S.x = S.px = S.sx = 197 * T; S.y = S.py = S.sy = LV.harp.y; } got.fill(0); if (from) from.got.forEach((v, i) => { if (i < got.length) got[i] = v ? 1 : 0; });
+  nGot = got.reduce((a, b) => a + b, 0); playT = from?.playT || 0; falls = from?.falls || 0; sinceHeal = 0;
+  lit = LV.bells.map((_, i) => S.bells >> i & 1); parts = []; waves = []; trail = []; earInit = false; for (const f of flowers) { f.o = 0; f.on = false; }
+  cam.fx = S.x; cam.fy = S.y; snap = true; stage = S.cp + 1; mode = 'play'; stop = 0; trauma = 0; Snd.layer(S.zone ? 0 : S.cp + 1); show(null); hud(); cv.focus();
+  if (!from) { say('Il mondo ha perso la voce.', `${INTRO[heroKind]} ${MOVE[heroKind]}`, 8); }
+}
+let snap = true, strum = -1;
+
+// ---------- interfaccia ----------
+const NAMES = ['Eco', 'Jana', 'Cavallino', 'Issohadore'], ART = ['Eco', 'la jana', 'il cavallino', 'l’Issohadore'], INTRO = ['Sei Eco, l’ultimo suono rimasto.', 'Sei una jana, piccola fata delle grotte.', 'Sei un cavallino della Giara.', 'Sei l’Issohadore, che guida i Mamuthones con la fune.'];
+const MOVE = ['Si aggrappa alle pareti e il suo ponte dura di più.', 'Fluttua: tieni premuto Salto in aria. A terra è un po’ più lenta.', 'Corri dritto e parte al galoppo. Scatto lungo, doppio salto più basso.', 'Tieni premuto ↓ o S per lanciare il laccio agli anelli e dondolare. Non ha la scia-ponte.'];
+const LAZO = () => touch ? 'Tieni premuto Laccio vicino a un anello per dondolare. Lascia per volare via, o tocca Salto per una spinta.' : 'Tieni premuto ↓ o S vicino a un anello per dondolare. Lascia per volare via, o premi Salto per una spinta.';
+function pick(i, keep) {                   // le mosse di ciascuno sono in HK, dentro sim.js
+  heroKind = i; [...$('heroes').children].forEach((b, n) => b.setAttribute('aria-checked', n === i)); $('who').textContent = INTRO[i]; $('move').textContent = i === 3 && touch ? MOVE[i].replace('↓ o S', 'Laccio') : MOVE[i]; $('touch').children[2].textContent = i === 3 ? 'Laccio' : 'Scia'; $('demo').textContent = i === 3 ? 'Prova il laccio' : 'Prova la scia-ponte'; if (keep) try { localStorage.setItem('rintocco-hero', i); } catch { }
+}
+function portraits() {
+  const was = heroKind; [...$('heroes').children].forEach((b, i) => { const v = b.querySelector('canvas'), q = v.getContext('2d'); v.width = 176; v.height = 160; q.scale(...(i ? [3, 3] : [2.7, 2.7])); heroKind = i; drawHero(q, { vx: 0, vy: 0, face: 1, ground: true, dash: 0, wall: 0, gliding: false, inv: 0, hold: 0 }, [37, 31, 28, 30][i], [57, 50, 50, 50][i], { plain: true, phase: 0, sq: 0, face: 1 }, 0, 1, 0); b.onclick = () => pick(i, true); }); heroKind = was; earInit = false;
+}
+function show(id) { for (const s of ['title', 'pause', 'end']) $(s).hidden = s !== id; $('hud').hidden = id === 'title' || id === 'end'; $('touch').hidden = !touch || id !== null; if (id) $(id).querySelector('.main:not([hidden])')?.focus({ preventScroll: true }); }
+function hud() {
+  $('lights').innerHTML = [0, 1, 2, 3].map(i => `<i class="${i < S.hp ? 'on' : ''}"></i>`).join(''); $('lights').setAttribute('aria-label', `Luci: ${S.hp} su 4`);
+  for (const i of ['bells', 'notes']) $(i).hidden = S.zone; $('swap').hidden = !S.duo; $('swap').textContent = S.who ? `Mamuthone ⇄ ${NAMES[heroKind]}` : `${NAMES[heroKind]} ⇄ Mamuthone`;
+  $('notes').textContent = `${nGot} / ${got.length}`; [...$('bells').children].forEach((b, i) => b.classList.toggle('on', !!(S.bells >> i & 1)));
+}
+let sayT; function say(a, b, s = 5) { if (mode === 'title') return; $('say').innerHTML = `<b></b><span></span>`; $('say').firstChild.textContent = a; $('say').lastChild.textContent = b; $('say').classList.add('on'); clearTimeout(sayT); sayT = setTimeout(() => $('say').classList.remove('on'), s * 1000); }
+function pause(p) { if (p && mode === 'play') { mode = 'pause'; $('say').classList.remove('on'); Snd.pause(true); $('toCp').textContent = S.zone ? 'Torna all’ultimo falò' : 'Torna all’ultima campana'; show('pause'); clearInput(); } else if (!p && mode === 'pause') { mode = 'play'; Snd.pause(false); show(null); cv.focus(); } }
+const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+$('go').onclick = () => { Snd.start(); begin(null); };
+$('cont').onclick = () => { Snd.start(); begin(save); };
+$('demo').onclick = () => { Snd.start(); begin({ cp: 1, demo: true, got: [] }); heroKind === 3 ? say('Il laccio', LAZO(), 8) : say('Suona l’arpa', 'Raggiungila per sbloccare la scia-ponte.', 4); };
+$('zone').onclick = () => { Snd.start(); begin({ zone: true, demo: true, got: [] }); say('La notte dei fuochi', 'I Mamuthones sono diventati pietra e l’inverno non finisce. Cerca il primo.', 6); };
+$('resume').onclick = () => pause(false); $('pbtn').onclick = () => pause(true);
+$('toCp').onclick = () => { pause(false); S.hp = 0; respawn(S); snap = true; hud(); };
+$('again').onclick = () => { if (!demo) try { localStorage.removeItem(KEY); } catch { } if (!demo) save = null; begin(demo ? last : null); };
+$('restart').onclick = () => { Snd.pause(false); $('again').onclick(); };
+// alla schermata iniziale: prima salva, così «Continua» riparte dall'ultima campana
+function title() {
+  $('cont').hidden = !save; $('go').textContent = save ? 'Nuova partita' : 'Gioca'; S = newState(); S.x = S.px = LV.bells[3].x - 150; S.y = S.py = LV.bells[3].y; stage = .8;
+  parts = []; waves = []; trail = []; lit.fill(0); flash = trauma = stop = 0; earInit = false; snap = true; mode = 'title'; portraits(); $('say').classList.remove('on'); clearInput(); show('title');
+}
+$('home').onclick = $('home2').onclick = () => { if (!demo && !S.win && S.cp >= 0) store(); Snd.pause(false); Snd.layer(0); title(); };
+for (const [id, k] of [['vmus', 'mus'], ['vsfx', 'sfx']]) $(id).oninput = e => { Snd.vol[k] = e.target.value / 100; Snd.setVol(); };
+$('shake').checked = opt.shake; $('shake').onchange = e => { opt.shake = e.target.checked; };
+
+// ---------- comandi ----------
+const keys = new Set(), tch = { l: 0, r: 0, j: 0, d: 0, b: 0, s: 0 }; let touch = matchMedia('(pointer: coarse)').matches, padJ = false, lastPad = false;
+const MAP = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', Space: 'j', ArrowUp: 'j', KeyW: 'j', KeyZ: 'j', KeyC: 'j', ShiftLeft: 'd', ShiftRight: 'd', KeyX: 'd', KeyK: 'd', KeyJ: 'j', ArrowDown: 'b', KeyS: 'b', KeyF: 'b', KeyQ: 's', Tab: 's', KeyE: 's' };
+const clearInput = () => { keys.clear(); tch.l = tch.r = tch.j = tch.d = tch.b = tch.s = 0; };
+addEventListener('keydown', e => {
+  if (e.code === 'Escape' || e.code === 'KeyP') { if (!e.repeat) pause(mode === 'play'); return; }
+  if (mode === 'play' && MAP[e.code] && !e.metaKey && !e.ctrlKey) { keys.add(e.code); e.preventDefault(); }
+});
+addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => { clearInput(); if (!G.manual) pause(true); }); document.addEventListener('visibilitychange', () => document.hidden && !G.manual && pause(true));
+for (const b of $('touch').children) { const k = b.dataset.k; b.onpointerdown = e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch { } tch[k] = 1; }; b.onpointerup = b.onpointercancel = b.onlostpointercapture = () => { tch[k] = 0; }; b.oncontextmenu = e => e.preventDefault(); }
+addEventListener('touchstart', () => { if (!touch) { touch = true; if (mode === 'play') show(null); } }, { passive: true });
+function input() {
+  if (G.replay) { const m = G.replay[G.ri++]; if (m === undefined) G.replay = null; else return { l: !!(m & 1), r: !!(m & 2), j: !!(m & 4), d: !!(m & 8), b: !!(m & 16), s: !!(m & 32) }; }
+  const I = { l: !!tch.l, r: !!tch.r, j: !!tch.j, d: !!tch.d, b: !!tch.b, s: swapT > 0 }; if (swapT > 0) swapT--; for (const k of keys) I[MAP[k]] = true;
+  if (pad) { const x = pad.axes[0] || 0, B = i => pad.buttons[i]?.pressed; if (x < -.35 || B(14)) I.l = true; if (x > .35 || B(15)) I.r = true; if (B(0)) I.j = true; if (B(2) || B(1) || B(5) || B(7)) I.d = true; if (B(3) || B(4)) I.b = true; if (B(6)) I.s = true; }
+  return I;
+}
+let pad = null, swapT = 0; $('swap').onclick = () => { swapT = 4; cv.focus(); };
+
+// ---------- effetti ----------
+const P = (x, y, vx, vy, life, r, col, o = {}) => { if (parts.length < 520) parts.push({ x, y, vx, vy, life, max: life, r, col, g: 0, drag: 1.5, ...o }); };
+const burst = (x, y, n, sp, col, o) => { for (let i = 0; i < n; i++) { const a = Math.random() * TAU, v = sp * (.3 + Math.random() * .7); P(x, y, Math.cos(a) * v, Math.sin(a) * v, .4 + Math.random() * .6, 3 + Math.random() * 6, Array.isArray(col) ? col[i % col.length] : col, o); } };
+const wave = (x, y, R, dur, col, w = 5) => waves.push({ x, y, R, dur, t: 0, col, w });
+const TEXT = [
+  ['Prima voce: il doppio salto', touch ? 'Tocca di nuovo Salto mentre sei in aria.' : 'Premi di nuovo Salto mentre sei in aria.'],
+  ['Seconda voce: lo scatto', touch ? 'Tocca Scatto: attraversa i Silenzi e spezza i muri incrinati.' : 'Premi Maiusc o X: attraversa i Silenzi e spezza i muri incrinati.'],
+  ['Terza voce: la planata', 'Tieni premuto Salto in aria. Le correnti ti porteranno in alto.'],
+];
+function events() {
+  for (const [n, x, y, a] of S.ev) {
+    Snd.play(n, a);
+    if (n === 'jump' || n === 'land') { const k = n === 'land' ? Math.min(1, a / 800) : .5; now2().sqv = n === 'land' ? 9 * k : -7; for (let i = 0; i < 8 * k + 2; i++) P(x + (Math.random() - .5) * 18, y - 2, (Math.random() - .5) * 190, -20 - Math.random() * 50, .35 + Math.random() * .3, 5 + Math.random() * 8, '#c98a92', { soft: 1, a: .3 }); if (n === 'land' && a > 800) trauma = Math.max(trauma, .2); }
+    if (n === 'wjump') { A.sqv = -6; for (let i = 0; i < 6; i++) P(x + a * 12, y - 16, -a * Math.random() * 130, (Math.random() - .5) * 90, .4, 6, '#c98a92', { soft: 1, a: .3 }); }
+    if (n === 'djump') { A.sqv = -8; wave(x, y, 60, .35, '#ffd9a0', 3); burst(x, y, 9, 150, '#ffd9a0'); }
+    if (n === 'dash') { wave(x, y - 20, 70, .3, '#fff0d8', 4); trauma = Math.max(trauma, .18); }
+    if (n === 'swap') { wave(x, y - 26, 80, .4, S.who ? '#ff9a4a' : '#7fe9d8', 5); hud(); if (Math.hypot(S.x - cam.fx, S.y - cam.fy) > 1100) snap = true; }
+    if (n === 'hook') { const h = LV.hooks[a]; wave(h.x, h.y, 70, .35, '#ffe2a0', 4); burst(h.x, h.y, 7, 120, ['#ffe2a0', '#fff']); A.sqv = -5; }
+    if (n === 'unhook') wave(x, y - 16, 50, .3, '#ffe2a0', 3);
+    if (n === 'pull') { wave(S.o.x, S.o.y - 30, 90, .4, '#ffe2a0', 5); trauma = Math.max(trauma, .2); }
+    if (n === 'pulled') { AM.sqv = 9; trauma = Math.max(trauma, .4); for (let i = 0; i < 12; i++) P(S.o.x + (Math.random() - .5) * 40, S.o.y - 3, (Math.random() - .5) * 260, -30 - Math.random() * 70, .5, 8 + Math.random() * 8, '#c9d8f0', { soft: 1, a: .4 }); }
+    if (n === 'gallop') { wave(x, y - 16, 90, .35, '#ffd38a', 4); A.sqv = 4; }
+    if (n === 'charge') { AM.sqv = 6; trauma = Math.max(trauma, .25); }
+    if (n === 'ring') { AM.sqv = 7; ringK = 1; trauma = Math.max(trauma, .3); for (let i = 0; i < 3; i++) wave(x, y - 34, 170 + i * 90, .5 + i * .16, i % 2 ? '#ffe2a0' : '#ff9a4a', 6); if (S.brT > 0) burst(x, y, 12, 180, ['#7fe9d8', '#ffe2a0']); }
+    if (n === 'smash') { for (let i = 0; i < 40; i++) P(a + S.face * 24, y - Math.random() * 230, S.face * (60 + Math.random() * 420), -260 + Math.random() * 300, .7 + Math.random() * .6, 5 + Math.random() * 11, i % 3 ? '#3b4a74' : '#dce9fb', { g: 900, sq: 1 }); stop = .09; trauma = .8; }
+    if (n === 'wake') { wave(LV.mam.x, LV.mam.y - 34, 700, 1.6, '#ff9a4a', 9); for (let i = 0; i < 30; i++) P(LV.mam.x + (Math.random() - .5) * 40, LV.mam.y - Math.random() * 70, (Math.random() - .5) * 260, -120 - Math.random() * 160, .8, 4 + Math.random() * 7, '#7f90b6', { g: 800, sq: 1 }); ringK = 1; trauma = .7; Snd.layer(1); hud(); setTimeout(() => say('Il Mamuthone si è svegliato', touch ? 'Tocca il nome in alto per cambiare. Scatto: carica e spezza i muri. Scia: suona i campanacci.' : 'Q o Tab: cambia personaggio. Con lui, X o Maiusc: carica e spezza i muri. ↓ o S: campanacci.', 9), 900); }
+    if (n === 'lever') { wave(LV.lever.x, LV.lever.y - 70, 300, .8, '#ffe2a0', 6); say('Il cancello resta aperto', 'Ora può passare anche lui.', 4); }
+    if (n === 'gate') trauma = Math.max(trauma, .3);
+    if (n === 'camp') { burst(LV.fires[a].x, LV.fires[a].y - 20, 24, 260, ['#ff9a4a', '#ffe2a0']); hud(); Snd.layer(Math.min(3, a)); const h = [, ['La piastra di pietra', `Serve peso. Lascia lì il Mamuthone e passa con ${ART[heroKind]}.`], S.kind === 3 ? ['Troppo largo per lui', 'Attraversa con l’Issohadore dondolando all’anello. Poi, dall’altra parte, lancia il laccio al Mamuthone.'] : ['Troppo largo per lui', 'Usa chi sa planare e tendi la scia. Poi cambia: i campanacci del Mamuthone la rinnovano.'], ['Il maestrale', `Il vento respinge ${ART[heroKind]}. Sali sulle spalle del Mamuthone.`], ['La grande pira', 'Portali entrambi al centro, poi suona i campanacci.']][a]; if (h) say(...h, 7); }
+    if (n === 'pyre') { trauma = 1; flash = -1; ringK = 1; for (let i = 0; i < 5; i++) setTimeout(() => wave(LV.pyre.x, LV.pyre.y - 60, 2000, 2.2, i % 2 ? '#ffe2a0' : '#ff8a3c', 11), i * 380); burst(LV.pyre.x, LV.pyre.y - 40, 90, 620, ['#ff8a3c', '#ffe2a0', '#ff5a24']); Snd.layer(3); setTimeout(() => { if (S.win && S.zone) { mode = 'end'; $('stats').textContent = `Tempo ${fmt(playT)}. Cadute: ${falls}.`; $('endT').textContent = 'I Mamuthones danzano di nuovo'; show('end'); } }, 7500); }
+    if (n === 'bridge') { A.sqv = 8; strum = -1; wave(x, y, 150, .5, '#7fe9d8', 6); burst(x, y, 16, 210, ['#7fe9d8', '#ffe2a0', '#fff']); }
+    if (n === 'harp') { store(); wave(x, y - 80, 900, 1.8, '#7fe9d8', 8); burst(x, y - 80, 44, 380, ['#7fe9d8', '#ffe2a0', '#fff']); flash = -.6; hud(); setTimeout(() => S.kind === 3 ? say('Il laccio', LAZO(), 8) : say('La scia-ponte', touch ? 'In aria tocca Scia: il percorso appena fatto diventa solido. Si ricarica quando tocchi terra.' : 'In aria premi ↓ o S: il percorso appena fatto diventa solido. Si ricarica quando tocchi terra.', 8), 700); }
+    if (n === 'chime') { wave(x, y - 60, 620, 1.1, '#9ff0e2', 5); burst(LV.chimes[a].x, LV.chimes[a].y - 84, 14, 170, ['#9ff0e2', '#fff']); chSw[a] = 1; if (a === 0 && !S.told) { S.told = 1; say('Una campanella!', 'Il suo suono rende solide le piattaforme d’eco, ma solo per pochi secondi.', 6); } }
+    if (n === 'pop') { burst(a.x, a.y - 24, 26, 330, ['#ffd38a', '#ff8a5c', '#fff']); wave(a.x, a.y - 24, 130, .4, '#ffd38a', 6); stop = .06; trauma = Math.max(trauma, .4); }
+    if (n === 'break') { for (let i = 0; i < 34; i++) P(177.5 * T, (22 + OY + Math.random() * 8) * T, 60 + Math.random() * 420, -240 + Math.random() * 300, .7 + Math.random() * .6, 4 + Math.random() * 9, i % 3 ? '#3a2350' : '#ff9ac0', { g: 900, sq: 1 }); stop = .09; trauma = .7; }
+    if (n === 'hurt') { burst(x, y - 20, 18, 240, ['#ff5d6c', '#ffd9c0']); trauma = Math.max(trauma, .5); stop = Math.max(stop, .06); flash = .5; if (a !== 'foe' || S.hp <= 0) falls++; hud(); }
+    if (n === 'respawn') { wave(x, y - 20, 90, .5, '#ffe6c0', 4); earInit = false; hud(); if (Math.hypot(S.x - cam.fx, S.y - cam.fy) > 900) snap = true; }
+    if (n === 'tide') { trauma = .8; say('Il Silenzio sale!', 'Raggiungi la Grande Campana prima che ti inghiotta.', 4); }
+    if (n === 'bell') {
+      const b = LV.bells[a], big = a === 3; swing[a].v = big ? 1.1 : 2.6; trauma = big ? 1 : .6; flash = -1; for (let i = 0; i < 4; i++) setTimeout(() => wave(b.x, b.y - 150 * b.size, big ? 2600 : 1500, 2.4, i % 2 ? '#ffd38a' : '#fff4dc', big ? 14 : 9), i * 330);
+      burst(b.x, b.y - 140 * b.size, 60, 520, ['#ffd38a', '#ff9a5c', '#fff4dc']); Snd.layer(a + 1); hud();
+      if (big) { if (!demo) { try { localStorage.removeItem(KEY); } catch { } save = null; } setTimeout(() => { if (S.win) { mode = 'end'; $('endT').textContent = 'Il mondo ha ritrovato la voce'; $('stats').textContent = `Tempo ${fmt(playT)}. Note raccolte: ${nGot} su ${got.length}. Cadute: ${falls}.`; show('end'); } }, 6500); }
+      else { store(); setTimeout(() => say(...TEXT[a], 7), 900); }
+    }
+  }
+  S.ev.length = 0;
+}
+function collect() {
+  if (S.dead > 0) return;
+  for (let i = 0; i < got.length; i++) if (!got[i]) { const n = LV.notes[i]; if (Math.abs(n.x - S.x) < 30 && Math.abs(n.y - S.y + 20) < 38) { got[i] = 1; nGot++; Snd.play('note'); burst(n.x, n.y, 7, 120, ['#ffe2a0', '#fff']); wave(n.x, n.y, 34, .3, '#ffe2a0', 2); if (++sinceHeal >= 10 && S.hp < 4) { S.hp++; sinceHeal = 0; } hud(); } }
+}
+
+// ---------- telecamera ----------
+function camera(dt, x, y) {
+  const e = r => 1 - Math.exp(-r * dt); cam.look += ((S.vx / K.run) * 95 + S.face * 30 - cam.look) * e(2.2); cam.fx += (x - cam.fx) * e(9);
+  if (S.ground || S.gliding || S.wall) cam.fy += (y - cam.fy) * e(5); const dz = 105; if (y < cam.fy - dz) cam.fy += (y + dz - cam.fy) * e(9); if (y > cam.fy + 40) cam.fy += (y - 40 - cam.fy) * e(14);
+  cam.zoom += ((S.win ? .8 : S.hold > 0 ? 1.1 : 1) - cam.zoom) * e(S.win ? 1 : 2.4); if (snap) { cam.fx = x; cam.fy = y; cam.look = 0; }
+  const w = W / cam.zoom, h = H / cam.zoom; cam.w = w; cam.h = h; cam.x = clamp(cam.fx + cam.look - w * .46, S.zone ? ZX : 0, (S.zone ? GW : 322) * T - w); cam.y = Math.min(cam.fy - h * (S.win ? .72 : .6), SEA + 130 - h); snap = false;
+  if (mode === 'title') { cam.x = clamp(LV.bells[3].x - w * (W > H ? .7 : .5), 0, 322 * T - w * .82); cam.y = LV.bells[3].y - h * (W > H ? .84 : .62); }
+  trauma = Math.max(0, trauma - dt * 1.3); if (opt.shake) { const k = trauma * trauma; cam.x += Math.sin(now * 51) * 11 * k; cam.y += Math.sin(now * 69) * 8 * k; }
+}
+
+// ---------- disegno ----------
+const small = mkCanvas(4, 4), sx = small.getContext('2d'), dark = mkCanvas(4, 4), dx = dark.getContext('2d');
+function resize() {
+  const r = cv.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2), k = Math.min(1, Math.sqrt(2.6e6 / (r.width * r.height * dpr * dpr))); cv.width = Math.max(2, r.width * dpr * k); cv.height = Math.max(2, r.height * dpr * k);
+  H = r.width > r.height ? 690 : 560 * r.height / r.width; if (H > 1000) H = 1000; W = H * cv.width / cv.height; view = cv.height / H; const cs = clamp(view, .8, 1.6); if (Math.abs(cs - chunkScale) > .05) { chunkScale = cs; chunks.clear(); }
+  small.width = Math.ceil(W / 5); small.height = Math.ceil(H / 5); dark.width = Math.ceil(W / 4); dark.height = Math.ceil(H / 4);
+}
+new ResizeObserver(() => { resize(); if (mode !== 'play') frameDraw(0, 1); }).observe(cv);
+
+function frameDraw(dt, k) {
+  const x = lerp(S.px, S.x, k), y = lerp(S.py, S.y, k), t = now; camera(dt, x, y); const bellsN = [0, 1, 2, 3].reduce((n, i) => n + (S.bells >> i & 1), 0); if (mode !== 'title') stage += (bellsN - stage) * (1 - Math.exp(-.9 * dt)); const Z = S.zone; dawn += ((S.win ? 1 : 0) - dawn) * (1 - Math.exp(-.5 * dt)); ringK *= Math.exp(-3.4 * dt); const Pl = Z ? palZone(dawn) : palAt(stage), z = view * cam.zoom, Vw = cam.w, Vh = cam.h;
+  c.setTransform(view, 0, 0, view, 0, 0); drawSky(c, W, H, cam, Pl, Z ? 2.7 + dawn * .5 : stage, t, Z);
+  const day = Z ? 0 : clamp((stage - 1.8) / 1.2, 0, 1), world = () => c.setTransform(z, 0, 0, z, -cam.x * z, -cam.y * z), on = (a, m = 200) => a > cam.x - m && a < cam.x + Vw + m; world();
+  // correnti d'aria
+  for (const w of LV.drafts) if (on(w.x, 300)) { c.globalCompositeOperation = 'lighter'; c.globalAlpha = S.ab & 4 ? .3 : .08; c.drawImage(glow('#bef0e6'), w.x - w.w * .35, w.y - w.h * .2, w.w * 1.7, w.h * 1.4); c.strokeStyle = '#eafff8'; c.lineWidth = 2; for (let i = 0; i < 16; i++) { const u = (hash(i, 2) + t * (.16 + hash(i, 4) * .14)) % 1, yy = w.y + w.h * (1 - u), xx = w.x + w.w * (.12 + .76 * hash(i, 1)) + Math.sin(t * 2 + i) * 8; c.globalAlpha = Math.sin(u * Math.PI) * (S.ab & 4 ? .55 : .15); c.beginPath(); c.moveTo(xx, yy); c.quadraticCurveTo(xx + 9 * Math.sin(t + i), yy + 34, xx, yy + 72); c.stroke(); } c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; }
+  drawTerrain(c, cam, Vw, Vh);
+  const eb = S.who ? S.o : S, ex = lerp(eb.px, eb.x, k), ey = lerp(eb.py, eb.y, k), mb = S.duo ? S.who ? S : S.o : null; if (Z) zoneBack(c, t, dt);
+  // muro incrinato
+  if (!S.broke && on(177 * T)) { const X = 177 * T, Y = (22 + OY) * T, g = c.createLinearGradient(X, 0, X + T, 0); g.addColorStop(0, '#5b3566'); g.addColorStop(1, '#24163a'); c.fillStyle = g; c.fillRect(X - 3, Y - 8, T + 6, 8 * T + 16); c.strokeStyle = '#ff9ac0'; c.lineWidth = 2; c.globalAlpha = .55 + .35 * Math.sin(t * 3); c.beginPath(); for (let q = 0; q < 4; q++) { let a = X + 18, b = Y + 24 + q * 78; c.moveTo(a, b); for (let i = 0; i < 5; i++) { a = X + 4 + hash(i, q) * 32; b += 14; c.lineTo(a, b); } } c.stroke(); c.globalAlpha = 1; drawGlow(c, X + 10, Y + 160, 150, '#ff7fae', .18); }
+  // erba mossa da vento, passaggio e rintocchi
+  const wv = waves.filter(w => w.R > 300), n0 = lower(blades, cam.x - 40), groups = GRASS.map(() => new Path2D());
+  for (let i = n0; i < blades.length && blades[i].x < cam.x + Vw + 40; i++) { const b = blades[i]; if (b.y < cam.y - 40 || b.y > cam.y + Vh + 40) continue; const d = b.x - x; let bend = Math.sin(t * 1.7 + b.x * .012) * .22 + Math.sin(t * 4.1 + b.x * .05) * .07 + .12; if (Math.abs(d) < 34 && Math.abs(b.y - y) < 50) bend += Math.sign(d) * (1 - Math.abs(d) / 34) * 1.1 + S.vx / 900; for (const w of wv) { const q = Math.hypot(b.x - w.x, b.y - w.y) - w.r; if (Math.abs(q) < 90) bend += Math.sign(b.x - w.x) * (1 - Math.abs(q) / 90) * (1 - w.t / w.dur) * 1.3; } b.b += (bend - b.b) * Math.min(1, dt * 14); const g = groups[b.k], h = b.h; g.moveTo(b.x - 2, b.y); g.quadraticCurveTo(b.x - 1 + b.b * h * .3, b.y - h * .6, b.x + b.b * h, b.y - h * (1 - Math.abs(b.b) * .22)); g.quadraticCurveTo(b.x + 2 + b.b * h * .3, b.y - h * .5, b.x + 2.6, b.y); }
+  groups.forEach((g, i) => { c.fillStyle = GRASS[i]; c.fill(g); });
+  // campanule: si aprono al passaggio di Eco
+  for (let i = lower(flowers, cam.x - 40); i < flowers.length && flowers[i].x < cam.x + Vw + 40; i++) { const f = flowers[i]; if (!f.on && (Math.hypot(f.x - x, f.y - y) < 120 || wv.some(w => Math.hypot(f.x - w.x, f.y - w.y) < w.r))) f.on = true; if (f.on) f.o += (1 - f.o) * Math.min(1, dt * 3); const s = Math.sin(t * 1.4 + f.s) * 3, X = f.x + s, Y = f.y - f.h; c.strokeStyle = '#4b6b55'; c.lineWidth = 2; c.beginPath(); c.moveTo(f.x, f.y); c.quadraticCurveTo(f.x, Y - 4, X + 5, Y); c.stroke(); const o = f.o, w = 2.5 + o * 4.5; c.fillStyle = o > .1 ? PETAL[f.c] : '#6b5570'; c.beginPath(); c.moveTo(X + 3.5, Y); c.quadraticCurveTo(X + 5 - w * .7, Y + 5, X + 5 - w, Y + 9); c.lineTo(X + 5, Y + 7.5); c.lineTo(X + 5 + w, Y + 9); c.quadraticCurveTo(X + 5 + w * .7, Y + 5, X + 6.5, Y); c.fill(); if (o > .1) { c.globalCompositeOperation = 'lighter'; drawGlow(c, X + 5, Y + 7, 24, PETAL[f.c], o * .4); c.globalCompositeOperation = 'source-over'; } }
+  // lanterne
+  c.globalCompositeOperation = 'lighter'; for (const l of lanterns) if (on(l[0] * T)) drawGlow(c, l[0] * T, (l[1] + OY) * T - 43, 130 + Math.sin(t * 7 + l[0]) * 5, '#ff9a4a', .5); for (const s of LV.spikes) if (on(s.x, 400)) for (let i = 0; i < s.w; i += 60) drawGlow(c, s.x + i + 30, s.y - 14, 70, '#ff4f8c', .2); c.globalCompositeOperation = 'source-over';
+  if (on(LV.harp.x)) drawHarp(c, LV.harp.x, LV.harp.y, t, S.ab & 8);
+  // campane
+  LV.bells.forEach((b, i) => { const s = swing[i]; s.v += (-s.a * 26 / b.size - s.v * .42) * dt; s.a += s.v * dt; const L = S.bells >> i & 1; lit[i] += (L - lit[i]) * Math.min(1, dt * 1.6); if (!on(b.x, 500)) return; const Y = b.y - 196 * b.size; if (lit[i] > .02) { c.globalCompositeOperation = 'lighter'; drawGlow(c, b.x, Y + 60 * b.size, 260 * b.size, '#ffb35c', lit[i] * .55); c.globalCompositeOperation = 'source-over'; } else { c.globalCompositeOperation = 'lighter'; drawGlow(c, b.x, Y + 60 * b.size, 150 * b.size, '#b9a7ff', .16 + .08 * Math.sin(t * 2)); c.globalCompositeOperation = 'source-over'; } drawBell(c, b.x, Y, 104 * b.size, s.a, lit[i], t); });
+  // campanelle e piattaforme d'eco
+  LV.chimes.forEach((h, i) => { if (!on(h.x)) return; chSw[i] *= Math.exp(-dt * 1.4); const act = S.ch[i] > 0, X = h.x + 26, Y = h.y; c.strokeStyle = '#5a3047'; c.lineWidth = 6; c.lineCap = 'round'; c.beginPath(); c.moveTo(X, Y + 4); c.lineTo(X, Y - 96); c.quadraticCurveTo(X, Y - 122, X - 26, Y - 118); c.stroke(); c.globalCompositeOperation = 'lighter'; drawGlow(c, h.x, Y - 90, act ? 120 : 70, '#7fe9d8', act ? .8 : .4 + .15 * Math.sin(t * 3)); c.globalCompositeOperation = 'source-over'; drawBell(c, h.x, Y - 112, 32, Math.sin(t * 11) * chSw[i] * .7 + Math.sin(t * 1.6) * .05, 1, t); });
+  LV.echoes.forEach((e, i) => { if (!on(e.x, 300)) return; const q = S.ch[e.c], act = q > 0, al = act ? (q < 1.6 ? .65 + .35 * Math.sin(t * 15) : 1) : .3 + day * .3, m = e.x + e.w / 2; c.save(); c.globalAlpha = al; if (act) { const g = c.createLinearGradient(0, e.y, 0, e.y + 26); g.addColorStop(0, '#f2fffb'); g.addColorStop(.25, '#7fe9d8'); g.addColorStop(1, 'rgba(70,170,170,0)'); c.fillStyle = g; c.beginPath(); c.moveTo(e.x, e.y); c.lineTo(e.x + e.w, e.y); c.quadraticCurveTo(m, e.y + 44, e.x, e.y); c.fill(); c.globalCompositeOperation = 'lighter'; drawGlow(c, m, e.y + 6, e.w * .8, '#4fd8c6', .4 * al); } c.globalAlpha = al; c.strokeStyle = act ? '#c9fff4' : day > .5 ? '#1f6f78' : '#a9e8e0'; c.lineWidth = act ? 2.5 : 1.8; if (!act) c.setLineDash([5, 8]); for (let n = 0; n < 3; n++) { c.beginPath(); c.ellipse(m, e.y, e.w * .5 * (1 - n * .24), 17 * (1 - n * .24) + Math.sin(t * 3 + n) * 2, 0, 0, Math.PI); c.stroke(); } c.beginPath(); c.moveTo(e.x, e.y); c.lineTo(e.x + e.w, e.y); c.stroke(); c.restore(); });
+  // note
+  for (let i = 0; i < got.length; i++) if (!got[i]) { const n = LV.notes[i]; if (!on(n.x, 40)) continue; const Y = n.y + Math.sin(t * 2.6 + i) * 4; drawGlow(c, n.x, Y, 34, '#6b2a4a', day * .8); c.globalCompositeOperation = 'lighter'; drawGlow(c, n.x, Y, 26, '#ffc860', .75); c.globalCompositeOperation = 'source-over'; c.fillStyle = '#fff6dc'; c.beginPath(); c.ellipse(n.x - 2, Y + 4, 4.6, 3.5, -.4, 0, TAU); c.fill(); c.strokeStyle = '#fff6dc'; c.lineWidth = 1.8; c.beginPath(); c.moveTo(n.x + 2, Y + 3); c.lineTo(n.x + 2, Y - 9); c.quadraticCurveTo(n.x + 4, Y - 5, n.x + 8, Y - 4); c.stroke(); }
+  LV.foes.forEach((f, i) => { if (S.foeDead >> i & 1 || !on(f.x, 260)) return; const p = foePos(f, S.t); drawFoe(c, p.x, p.y, t, i); });
+  // scia dello scatto, eroe
+  if (dt) {
+    const q = trail[trail.length - 1], d = q ? Math.hypot(ex - q.x, ey - 17 - q.y) : 0; if (d > 160 || S.dead > 0) trail = [];
+    const sp = Math.hypot(eb.vx, eb.vy); for (const p of trail) p.life -= dt; trail = trail.filter(p => p.life > 0);
+    if (!(S.dead > 0)) trail.push({ x: ex, y: ey - 17, life: TRAIL, s: (q?.s || 0) + d, w: eb.dash > 0 ? 15 : clamp(sp / 340, 0, 1.3) * 8.5 });
+    if (sp > 150 && !(S.dead > 0) && Math.random() < dt * 26) P(ex - eb.face * 8, ey - 12 - Math.random() * 26, -eb.vx * .12, -14 - Math.random() * 26, .7 + Math.random() * .5, 3 + Math.random() * 3, Math.random() < .5 ? '#ffd38a' : '#ff8a5c');
+    if (S.gal > 59 && eb.ground && Math.random() < .5) P(ex - eb.face * 16, ey - 3, -eb.face * (30 + Math.random() * 70), -20 - Math.random() * 60, .45, 6 + Math.random() * 6, Z ? '#dce9fb' : '#ffcf9a', { soft: 1, a: .35 });
+    if (S.who && S.dash > 0) P(x - S.face * 16, y - 4, -S.face * (60 + Math.random() * 90), -30 - Math.random() * 90, .5, 9 + Math.random() * 8, '#c9d8f0', { soft: 1, a: .4 });
+  }
+  if (S.kind === 3) {
+    const near = S.who || S.dead > 0 ? -1 : S.hk >= 0 ? S.hk : hookFor(S); LV.hooks.forEach((h, i) => { if (on(h.x, 200)) drawHook(c, h, t, i === near); });
+    if (S.hk >= 0) { const h = LV.hooks[S.hk], q = HERO * 56; drawRope(c, ex + eb.face * 4, ey - q, h.x, h.y + 8, 0, 0); }
+    if (S.pull && mb) drawRope(c, ex + eb.face * 9, ey - 24, lerp(mb.px, mb.x, k), lerp(mb.py, mb.y, k) - 30, 10 * (1 - S.pull.t), 24);
+  }
+  drawBridge(c, S, t, day); if (S.onBr && dt) { const q = Math.floor(x / 46); if (q !== strum) { Snd.play('strum', q); wave(x, y, 30, .3, '#ffe2a0', 2); strum = q; } }
+  drawTrail(c, trail, day, (S.ab & 8) && S.brOk && S.kind !== 3);
+  const anim = (a, b, own) => { a.sqv += (-a.sq * 420 - a.sqv * 24) * dt; a.sq = clamp(a.sq + a.sqv * dt, -.8, .8); if (b.ground) { const p0 = a.phase; a.phase += Math.abs(b.vx) * dt * .055; if (own && Math.floor(p0 / Math.PI) !== Math.floor(a.phase / Math.PI) && Math.abs(b.vx) > 100 && !S.onBr) Snd.play(S.who ? 'stomp' : 'step'); } };
+  anim(A, eb, !S.who); if (mb) anim(AM, mb, S.who);
+  if (!(S.dead > 0)) {
+    if (mb) { drawMam(c, lerp(mb.px, mb.x, k), lerp(mb.py, mb.y, k), mb, AM, t, { ring: ringK, k: 1 - Math.exp(-16 * dt) }); if (S.who && S.inv > 0 && Math.sin(t * 34) > .3) drawGlow(c, x, y - 34, 60, '#ff5d6c', .6); }
+    drawHero(c, S.who ? { ...eb, inv: 0, hold: 0 } : S, ex, ey, A, dt, t, day * (1 - caveK));
+    if (S.duo && !S.win) { const X = x, Y = y - (S.who ? 98 : 64) + Math.sin(t * 4) * 3; c.fillStyle = S.who ? '#ffb35c' : '#9ff0e2'; c.beginPath(); c.moveTo(X - 7, Y); c.lineTo(X + 7, Y); c.lineTo(X, Y + 8); c.fill(); }
+  }
+  if (eb.gliding && dt && Math.random() < .5) P(ex + (Math.random() - .5) * 30, ey - 40, 0, 30, .6, 4, '#ffe6c8');
+  // particelle e onde sonore
+  c.globalCompositeOperation = 'lighter'; parts = parts.filter(p => (p.life -= dt) > 0); for (const p of parts) { const d = Math.exp(-p.drag * dt); p.vx *= d; p.vy = p.vy * d + p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; const a = p.life / p.max; if (p.sq) { c.globalCompositeOperation = 'source-over'; c.globalAlpha = a; c.fillStyle = p.col; c.save(); c.translate(p.x, p.y); c.rotate(p.life * 9); c.fillRect(-p.r / 2, -p.r / 2, p.r, p.r * .7); c.restore(); c.globalCompositeOperation = 'lighter'; } else drawGlow(c, p.x, p.y, p.r * (p.soft ? 2.4 - a : 1.7), p.col, a * (p.a || 1)); }
+  waves = waves.filter(w => (w.t += dt) < w.dur); for (const w of waves) { const u = w.t / w.dur, e = 1 - (1 - u) ** 2.4; w.r = w.R * e; c.globalAlpha = (1 - u) ** 1.5 * .8; c.strokeStyle = w.col; c.lineWidth = w.w * (1 - u) + 1; c.beginPath(); c.arc(w.x, w.y, w.r, 0, TAU); c.stroke(); c.globalAlpha *= .25; c.lineWidth *= 5; c.beginPath(); c.arc(w.x, w.y, w.r * .96, 0, TAU); c.stroke(); } c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+  // la marea
+  if (S.tide) { c.save(); for (let r = 0; r < 3; r++) { c.fillStyle = ['rgba(60,24,86,.55)', 'rgba(32,12,56,.8)', '#0c0619'][r]; c.beginPath(); c.moveTo(cam.x, cam.y + Vh + 20); for (let a = cam.x - 20; a <= cam.x + Vw + 20; a += 18) c.lineTo(a, S.tide - 34 + r * 20 + Math.sin(a * .02 + t * (2 + r)) * 9 + Math.sin(a * .051 - t * 3 + r) * 6); c.lineTo(cam.x + Vw + 20, cam.y + Vh + 20); c.fill(); } for (let i = 0; i < 9; i++) { const X = 275 * T + i * 150 + Math.sin(t + i) * 30, Y = S.tide + 34 + Math.sin(t * 1.4 + i * 2) * 14; c.fillStyle = '#d9cbe2'; c.globalAlpha = .8; c.beginPath(); c.ellipse(X, Y, 10, 13, Math.sin(t + i) * .3, 0, TAU); c.fill(); c.fillStyle = '#0c0619'; c.beginPath(); c.ellipse(X - 4, Y - 2, 2, 4, 0, 0, TAU); c.ellipse(X + 4, Y - 2, 2, 4, 0, 0, TAU); c.fill(); } c.restore(); }
+  c.setTransform(z, 0, 0, z, 0, 0); drawSea(c, Vw, Vh, cam, Pl, t);
+  // buio nella gola, con la luce di Eco
+  const inC = x > 155 * T && x < 194 * T && y > 26 * T ? 1 : 0; caveK += (inC - caveK) * Math.min(1, dt * 2.5);
+  if (caveK > .02) { const q = dark.width / Vw; dx.setTransform(1, 0, 0, 1, 0, 0); dx.globalCompositeOperation = 'copy'; dx.fillStyle = `rgba(12,6,28,${caveK * .72})`; dx.fillRect(0, 0, dark.width, dark.height); dx.globalCompositeOperation = 'destination-out'; dx.setTransform(q, 0, 0, q, -cam.x * q, -cam.y * q); drawGlow(dx, x, y - 24, 390, '#ffffff', 1); drawGlow(dx, x, y - 24, 230, '#ffffff', .8); for (const l of lanterns) if (on(l[0] * T, 300)) drawGlow(dx, l[0] * T, (l[1] + OY) * T - 43, 230, '#ffffff', 1); for (const s of LV.spikes) if (on(s.x, 400)) for (let i = 0; i < s.w; i += 70) drawGlow(dx, s.x + i + 30, s.y - 14, 100, '#ffffff', .7); LV.foes.forEach((f, i) => { if (!(S.foeDead >> i & 1)) { const p = foePos(f, S.t); drawGlow(dx, p.x, p.y - 24, 90, '#ffffff', .7); } }); if (!S.broke) drawGlow(dx, 177.5 * T, (26 + OY) * T, 200, '#ffffff', .8); c.drawImage(dark, 0, 0, Vw, Vh); }
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  if (Z) snow(c, t, x); else dust(c, t);
+  // bagliore diffuso
+  sx.globalCompositeOperation = 'copy'; sx.drawImage(cv, 0, 0, small.width, small.height); sx.globalCompositeOperation = 'multiply'; sx.drawImage(small, 0, 0); c.globalCompositeOperation = 'screen'; c.globalAlpha = .34 - day * .2; c.imageSmoothingQuality = 'high'; c.drawImage(small, 0, 0, W, H); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+  const v = c.createRadialGradient(W / 2, H * .5, H * .45, W / 2, H * .5, Math.max(W, H) * .72); v.addColorStop(0, 'rgba(14,6,30,0)'); v.addColorStop(1, 'rgba(14,6,30,.55)'); c.fillStyle = v; c.fillRect(0, 0, W, H);
+  if (flash > 0) { c.fillStyle = `rgba(150,20,50,${flash * .4})`; c.fillRect(0, 0, W, H); flash = Math.max(0, flash - dt * 2); } else if (flash < 0) { c.fillStyle = `rgba(255,240,210,${-flash * (reduce ? .15 : .4)})`; c.fillRect(0, 0, W, H); flash = Math.min(0, flash + dt * .9); }
+  if (S.dead > 0) { c.fillStyle = `rgba(16,8,32,${clamp((.6 - S.dead) * 2.4, 0, .9)})`; c.fillRect(0, 0, W, H); }
+}
+function dust(c, t) {                      // pulviscolo dorato in primo piano
+  c.setTransform(view, 0, 0, view, 0, 0); c.globalCompositeOperation = 'lighter'; for (let i = 0; i < 34; i++) { const d = .6 + hash(i, 1) * .9, X = ((hash(i, 2) * W * 1.4 + t * (14 + 22 * hash(i, 5)) - cam.x * d) % (W + 60) + W + 60) % (W + 60) - 30, Y = ((hash(i, 3) * H + Math.sin(t * .6 + i) * 26 - cam.y * d) % (H + 60) + H + 60) % (H + 60) - 30; drawGlow(c, X, Y, 3 + d * 4, i % 4 ? '#ffcf8a' : '#ff8f7a', .3 + .25 * Math.sin(t * 1.5 + i * 3)); } c.globalCompositeOperation = 'source-over';
+}
+function snow(c, t, x) {                   // neve, di traverso dove soffia il maestrale
+  const w = LV.wind, g = clamp(1 - Math.max(0, Math.abs(x - w.x - w.w / 2) - w.w / 2) / 300, 0, 1); gust += (g - gust) * .04; c.setTransform(view, 0, 0, view, 0, 0); c.strokeStyle = '#eaf2ff'; c.lineCap = 'round'; drift += (18 + gust * 620) / 60;
+  for (let i = 0; i < 110; i++) { const d = .5 + hash(i, 1), X = ((hash(i, 2) * W * 1.5 - drift * d + Math.sin(t + i) * 14 - cam.x * d) % (W + 60) + W + 60) % (W + 60) - 30, Y = ((hash(i, 3) * H + t * (34 + 40 * d) - cam.y * d) % (H + 40) + H + 40) % (H + 40) - 20; c.globalAlpha = .3 + d * .3; c.lineWidth = 1.2 + d * 1.7; c.beginPath(); c.moveTo(X, Y); c.lineTo(X + .1 + gust * 34 * d, Y - gust * 5); c.stroke(); } c.globalAlpha = 1;
+}
+let gust = 0, drift = 0;
+const DANCE = [426.6, 428.6, 430.6, 439.2, 441.2, 443.2];
+function zoneBack(c, t, dt) {              // falò, muri, piastra, cancello, statue
+  const Y = LV.pyre.y, wall = (i, j, h, a) => { const X = i * T, y0 = (j + OY) * T, g = c.createLinearGradient(X, 0, X + T, 0); g.addColorStop(0, '#5f739f'); g.addColorStop(1, '#2b3860'); c.globalAlpha = a; c.fillStyle = g; c.fillRect(X - 5, y0 - 6, T + 10, h * T + 12); c.fillStyle = '#1b2546'; for (let q = 0; q < h * 2; q++) { c.fillRect(X - 5, y0 + q * 20, T + 10, 2); c.fillRect(X + (q % 2 ? 10 : 26), y0 + q * 20, 2, 20); } c.strokeStyle = '#ff9a4a'; c.lineWidth = 2.5; c.beginPath(); for (let q = 0; q < 3; q++) { let a2 = X + 20, b = y0 + 30 + q * 74; c.moveTo(a2, b); for (let n = 0; n < 5; n++) { a2 = X + 3 + hash(n, q + i) * 34; b += 13; c.lineTo(a2, b); } } c.globalAlpha = a * (.6 + .3 * Math.sin(t * 3)); c.stroke(); c.globalAlpha = 1; };
+  if (!(S.brk & 1)) wall(360, 24, 6, 1); if (!(S.brk & 2)) wall(418, 24, 6, 1);
+  const G = (24 + OY) * T, X = 377 * T; gateK += ((S.gate ? 1 : 0) - gateK) * Math.min(1, dt * 7); c.save(); c.beginPath(); c.rect(X - 20, G - 4, 80, 6 * T + 8); c.clip(); c.translate(0, -gateK * 5.4 * T); for (let q = 0; q < 4; q++) { c.fillStyle = q % 2 ? '#54442f' : '#6d5638'; c.fillRect(X + q * 10, G - 8, 9, 6 * T + 6); } c.fillStyle = '#c98f4a'; for (const q of [40, 118, 196]) c.fillRect(X - 3, G + q, 46, 7); c.restore();
+  const p = LV.plate, m = S.duo ? S.who ? S : S.o : null, dn = m && Math.abs(m.x - p.x) < p.w / 2 + 12 && Math.abs(m.y - p.y) < 6; c.fillStyle = dn || S.sw ? '#ffb35c' : '#9fb2d8'; c.fillRect(p.x - p.w / 2, p.y - (dn ? 2 : 7), p.w, 8); c.fillStyle = '#2b3860'; c.fillRect(p.x - p.w / 2 - 5, p.y + 1, p.w + 10, 6);
+  const l = LV.lever; c.strokeStyle = '#6d5638'; c.lineWidth = 6; c.beginPath(); c.moveTo(l.x + 26, l.y + 4); c.lineTo(l.x + 26, l.y - 100); c.quadraticCurveTo(l.x + 24, l.y - 118, l.x, l.y - 114); c.stroke(); drawBell(c, l.x, l.y - 108, 34, Math.sin(t * (S.sw ? 9 : 1.5)) * (S.sw ? .2 : .05), S.sw ? 1 : .25, t);
+  LV.fires.forEach((f, i) => { fireK[i] += ((S.fire >= i ? 1 : 0) - fireK[i]) * Math.min(1, dt * 3); if (f.x > cam.x - 300 && f.x < cam.x + cam.w + 300) drawFire(c, f.x, f.y, .85, t + i, fireK[i]); });
+  DANCE.forEach((q, i) => { const w = S.win && dawn > .06 + i * .02, hop = w ? Math.max(0, Math.sin(t * 5.2)) * 13 : 0; drawMam(c, q * T, Y - hop, { vx: 0, ground: true, dash: 0, face: q * T < LV.pyre.x ? 1 : -1 }, DA[i], t, { stone: !w, ring: w ? Math.max(0, Math.cos(t * 5.2)) * .5 : 0 }); });
+  if (S.win && dt) { const b = Math.floor(t * 5.2 / TAU); if (b !== danceB) { danceB = b; Snd.play('ring', .5); } if (Math.random() < .7) P(LV.pyre.x + (Math.random() - .5) * 90, Y - 80, (Math.random() - .5) * 60, -120 - Math.random() * 150, 1.4, 3 + Math.random() * 3, '#ffb35c'); }
+  drawFire(c, LV.pyre.x, LV.pyre.y, 2.5, t, clamp(dawn * 5, 0, 1)); if (!S.duo) { drawGlow(c, LV.mam.x, LV.mam.y - 36, 110, '#8fb0ff', .3 + .1 * Math.sin(t * 2)); drawMam(c, LV.mam.x, LV.mam.y, { vx: 0, ground: true, dash: 0, face: -1 }, AM, t, { stone: true }); }
+}
+let gateK = 0, danceB = 0; const DA = DANCE.map(() => ({ phase: 0, sq: 0 }));
+const lower = (a, x) => { let l = 0, h = a.length; while (l < h) { const m = l + h >> 1; a[m].x < x ? l = m + 1 : h = m; } return l; };
+
+// ---------- ciclo ----------
+let lastMs = performance.now(), acc = 0;
+const G = window.__rintocco = { get S() { return S; }, get mode() { return mode; }, get got() { return nGot; }, ms: [], replay: null, ri: 0, begin, tick: advance };
+function advance(dt) {
+  now += dt; if (stop > 0) stop -= dt; else if (mode === 'play') { acc = Math.min(acc + dt, .1); if (!S.win) playT += dt; while (acc >= DT) { acc -= DT; step(S, input()); collect(); if (S.ev.length) { events(); if (stop > 0) break; } } }
+  const a = performance.now(); frameDraw(mode === 'pause' ? 0 : dt, mode === 'play' ? acc / DT : 1); G.ms.push(performance.now() - a); if (G.ms.length > 300) G.ms.shift();
+}
+function loop(ms) {
+  requestAnimationFrame(loop); if (G.manual) return; const dt = Math.min(.05, Math.max(0, (ms - lastMs) / 1000)); lastMs = ms;
+  pad = [...(navigator.getGamepads?.() || [])].find(Boolean) || null; const st = !!pad?.buttons[9]?.pressed; if (st && !lastPad) pause(mode === 'play'); lastPad = st;
+  if (mode === 'pause') return; advance(dt);
+}
+const boot = d => { save = valid(d?.save) || valid(read()); let h = 0; try { h = +localStorage.getItem('rintocco-hero') || 0; } catch { } pick(NAMES[h] ? h : 0); title(); };
+const hot = window.claude?.hot; hot?.snapshot?.(() => ({ save })); if (hot?.ready) hot.ready(boot); else boot(hot?.data ?? {});
+resize(); requestAnimationFrame(loop);
+}

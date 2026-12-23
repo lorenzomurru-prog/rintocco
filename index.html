@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Rintocco</title>
+<meta name="claude:search" content="Rintocco is a playable 2D atmospheric platformer (metroidvania style, similar in mood to Ori and the Blind Forest), in Italian. The player picks Eco (a small glowing long-eared creature), a jana fairy, a Giara pony or the rope-swinging Issohadore and travels across mountains above a sea of clouds, waking giant bells that grant double jump, dash, a trail bridge and glide; a snowy Sardinian night zone adds a second character, the Mamuthone. Painterly sunset look, keyboard, gamepad and touch controls.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Forum&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#fff3df;--deep:#1a1030;--ember:#ff8a55;--gold:#ffcf85}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{height:100%}body{margin:0;background:var(--deep);color:var(--ink);font:18px/1.45 "Alegreya Sans",system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
+#game{position:fixed;inset:0;width:100%;height:100%;display:block;outline:0;touch-action:none}
+h1,h2{font-family:Forum,Georgia,serif;font-weight:400;line-height:1;margin:0}
+h1{font-size:clamp(64px,13vw,150px);text-shadow:0 4px 40px #1a1030aa}h2{font-size:48px}
+section{position:fixed;inset:0;display:flex;flex-direction:column;overflow:auto;padding:max(24px,env(safe-area-inset-top)) max(28px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(28px,env(safe-area-inset-left))}
+#title{justify-content:space-between;background:linear-gradient(90deg,#1a1030cc,#1a103055 55%,#1a103000)}
+#title p{max-width:32em;margin:14px 0 24px;font-size:20px}
+button{font:700 18px "Alegreya Sans",system-ui,sans-serif;min-height:48px;padding:10px 24px;border-radius:26px;border:2px solid var(--gold);background:#1a103099;color:var(--ink);cursor:pointer}
+button:hover{background:#3b2050}button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.main{background:var(--ember);border-color:var(--ember);color:#2a0f1c}.main:hover{background:#ffa574}
+#heroes{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 10px}#title #move{margin:0 0 18px;font-size:18px;color:var(--gold)}#heroes button{display:grid;justify-items:center;gap:2px;padding:6px 14px 8px;border-radius:18px;border-color:#ffe7c855;font-size:16px;min-width:104px}#heroes canvas{width:75px;height:68px}#heroes [aria-checked=true]{border-color:var(--gold);background:#4a2a5ccc;box-shadow:0 0 0 2px var(--gold)}
+.row{display:flex;flex-wrap:wrap;gap:12px}
+dl{display:flex;flex-wrap:wrap;gap:8px 28px;margin:24px 0 0;font-size:16px}dl div{display:flex;gap:8px}dt{font-weight:700;color:var(--gold)}dd{margin:0}
+#pause,#end{align-items:center;justify-content:center;background:#1a1030cc}
+.box{width:min(420px,100%);display:grid;gap:16px;margin:auto}#end{background:linear-gradient(#1a103000,#1a1030d9)}#end .box{width:min(560px,100%);text-align:center;margin:auto auto 4vh}#end .row{justify-content:center}#end p{margin:0}
+label{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:44px}input[type=range]{width:55%;height:32px;accent-color:var(--ember)}input[type=checkbox]{width:26px;height:26px;accent-color:var(--ember)}
+#hud{position:fixed;inset:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) auto max(16px,env(safe-area-inset-left));display:flex;align-items:center;gap:22px;pointer-events:none;text-shadow:0 1px 6px #1a1030}
+#lights{display:flex;gap:7px}#lights i{width:18px;height:18px;border-radius:50% 50% 50% 4px;transform:rotate(135deg);border:2px solid #ffe7c8;background:#1a103088;transition:.3s}#lights .on{background:var(--ember);box-shadow:0 0 14px var(--ember)}
+#bells{display:flex;gap:6px}#bells svg{width:24px;height:26px;fill:#1a103088;stroke:#ffe7c8;stroke-width:1.6;transition:.6s}#bells .on{fill:var(--gold);filter:drop-shadow(0 0 7px var(--gold))}
+#notes{font-weight:700;font-variant-numeric:tabular-nums}#notes::before{content:"♪ ";color:var(--gold)}
+#swap{pointer-events:auto;font-size:16px;min-height:44px;padding:6px 16px}
+#pbtn{margin-left:auto;pointer-events:auto;width:48px;padding:0;display:grid;place-items:center;border-color:#ffe7c866}#pbtn svg{width:18px;fill:currentColor}
+#say{position:fixed;left:50%;top:16%;translate:-50% 0;width:min(620px,calc(100% - 32px));text-align:center;opacity:0;transition:opacity .8s;pointer-events:none;text-shadow:0 1px 3px #1a1030,0 0 18px #1a1030,0 0 30px #1a1030}#say.on{opacity:1}#say b{display:block;font:400 34px/1.1 Forum,Georgia,serif;margin-bottom:6px}#say span{font-size:20px;font-weight:500}
+#touch{position:fixed;inset:auto max(14px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));display:flex;gap:10px;align-items:end;pointer-events:none}
+#touch button{pointer-events:auto;touch-action:none;width:68px;height:68px;padding:0;border-radius:50%;background:#1a103077;border-color:#ffe7c899;font-size:15px}#touch button:nth-child(3){margin-left:auto}#touch button:nth-child(5){width:82px;height:82px}
+@media(max-height:520px){h1{font-size:64px}#title p{margin:8px 0 12px;font-size:17px}dl{margin-top:12px}#heroes{margin-bottom:6px}#title #move{margin:0 0 10px;font-size:16px}#heroes button{padding:2px 12px 4px}#heroes canvas{width:53px;height:48px}}
+@media(max-width:560px){#heroes{gap:6px}#heroes button{min-width:0;flex:1 1 0;padding:4px 2px 6px;font-size:14px}#heroes canvas{width:60px;height:55px}#title p{font-size:18px;margin:10px 0 14px}#swap{font-size:14px;padding:6px 10px}#lights i{width:14px;height:14px}#lights{gap:5px}#touch{gap:6px}#touch button{width:58px;height:58px;font-size:14px}#touch button:nth-child(5){width:68px;height:68px}#hud{gap:12px}#bells svg{width:20px}#say b{font-size:28px}#say span{font-size:18px}}
+</style>
+</head>
+<body>
+<canvas id="game" tabindex="0" aria-label="Rintocco, area di gioco"></canvas>
+<div id="hud" hidden>
+  <div id="lights" role="img"></div>
+  <div id="bells" role="img" aria-label="Campane risvegliate"><svg viewBox="0 0 24 26"><path d="M10 2h4v2c5 1 4 9 7 15v2H3v-2C6 13 5 5 10 4z"/></svg><svg viewBox="0 0 24 26"><path d="M10 2h4v2c5 1 4 9 7 15v2H3v-2C6 13 5 5 10 4z"/></svg><svg viewBox="0 0 24 26"><path d="M10 2h4v2c5 1 4 9 7 15v2H3v-2C6 13 5 5 10 4z"/></svg><svg viewBox="0 0 24 26"><path d="M10 2h4v2c5 1 4 9 7 15v2H3v-2C6 13 5 5 10 4z"/></svg></div>
+  <span id="notes"></span>
+  <button id="swap" hidden></button>
+  <button id="pbtn" aria-label="Pausa"><svg viewBox="0 0 18 18"><path d="M3 2h4v14H3zM11 2h4v14h-4z"/></svg></button>
+</div>
+<div id="say" role="status"></div>
+<div id="touch" hidden><button data-k="l" aria-label="Sinistra">◀</button><button data-k="r" aria-label="Destra">▶</button><button data-k="b">Scia</button><button data-k="d">Scatto</button><button data-k="j">Salto</button></div>
+<section id="title">
+  <div></div>
+  <div>
+    <h1>Rintocco</h1>
+    <p>Le grandi campane tacciono e il mondo si spegne. <span id="who">Sei Eco, l’ultimo suono rimasto.</span> Risvegliale tutte e quattro.</p>
+    <div id="heroes" role="radiogroup" aria-label="Scegli il personaggio"><button role="radio" aria-checked="true"><canvas aria-hidden="true"></canvas>Eco</button><button role="radio" aria-checked="false"><canvas aria-hidden="true"></canvas>Jana</button><button role="radio" aria-checked="false"><canvas aria-hidden="true"></canvas>Cavallino</button><button role="radio" aria-checked="false"><canvas aria-hidden="true"></canvas>Issohadore</button></div>
+    <p id="move" aria-live="polite"></p>
+    <div class="row"><button id="cont" class="main" hidden>Continua</button><button id="go" class="main">Gioca</button><button id="zone" class="main">La notte dei fuochi, due personaggi</button><button id="demo">Prova la scia-ponte</button></div>
+    <dl><div><dt>Muoviti</dt><dd>frecce o A D</dd></div><div><dt>Salta</dt><dd>Spazio, tieni premuto per salire di più</dd></div><div><dt>Pareti</dt><dd>salta mentre le tocchi</dd></div><div><dt>Scia-ponte</dt><dd>↓ o S in aria, dopo l’arpa</dd></div><div><dt>Pausa</dt><dd>Esc</dd></div></dl>
+  </div>
+</section>
+<section id="pause" hidden><div class="box">
+  <h2>Pausa</h2>
+  <button id="resume" class="main">Riprendi</button><button id="toCp">Torna all’ultima campana</button><button id="restart">Ricomincia da capo</button><button id="home">Torna alla home</button>
+  <label for="vmus">Musica<input id="vmus" type="range" min="0" max="100" value="70"></label>
+  <label for="vsfx">Effetti<input id="vsfx" type="range" min="0" max="100" value="80"></label>
+  <label for="shake">Vibrazione dello schermo<input id="shake" type="checkbox"></label>
+</div></section>
+<section id="end" hidden><div class="box">
+  <h2 id="endT">Il mondo ha ritrovato la voce</h2><p id="stats"></p><div class="row"><button id="again" class="main">Gioca ancora</button><button id="home2">Torna alla home</button></div>
+</div></section>
+<script src="sim.js"></script><script src="art.js"></script><script src="audio.js"></script><script src="main.js"></script>
+</body>
+</html>
