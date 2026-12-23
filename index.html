@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Rintocco</title>
-<meta name="claude:search" content="Rintocco is a playable 2D atmospheric platformer (metroidvania style, similar in mood to Ori and the Blind Forest), in Italian. The player picks Eco (a small glowing long-eared creature), a jana fairy, a Giara pony or the rope-swinging Issohadore and travels across mountains above a sea of clouds, waking giant bells that grant double jump, dash, a trail bridge and glide; a snowy Sardinian night zone adds a second character, the Mamuthone. Painterly sunset look, keyboard, gamepad and touch controls.">
+<meta name="claude:search" content="Rintocco is a playable 2D atmospheric platformer (metroidvania style, similar in mood to Ori and the Blind Forest), in Italian. The player picks Eco (a small glowing long-eared creature), a jana fairy, a young Mamuthone or the rope-swinging Issohadore and travels across mountains above a sea of clouds, waking giant bells that grant double jump, dash, a trail bridge and glide; a snowy Sardinian night zone adds a second character, the Mamuthone. Painterly sunset look, keyboard, gamepad and touch controls.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Forum&display=swap">
 <style>
@@ -20,6 +20,8 @@ button{font:700 18px "Alegreya Sans",system-ui,sans-serif;min-height:48px;paddin
 button:hover{background:#3b2050}button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .main{background:var(--ember);border-color:var(--ember);color:#2a0f1c}.main:hover{background:#ffa574}
 #heroes{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 10px}#title #move{margin:0 0 18px;font-size:18px;color:var(--gold)}#heroes button{display:grid;justify-items:center;gap:2px;padding:6px 14px 8px;border-radius:18px;border-color:#ffe7c855;font-size:16px;min-width:104px}#heroes canvas{width:75px;height:68px}#heroes [aria-checked=true]{border-color:var(--gold);background:#4a2a5ccc;box-shadow:0 0 0 2px var(--gold)}
+#worlds{background:#0d1030e6}.wide{width:min(1120px,100%);margin:auto}.top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:22px}#cards{display:grid;grid-template-columns:repeat(6,1fr);gap:16px}#cards button{grid-column:span 2;position:relative;display:grid;align-content:start;gap:2px;padding:0 0 14px;border-radius:18px;overflow:hidden;text-align:left;font-weight:500;border-color:#ffe7c844;background:#1d1740}#cards button:nth-child(4){grid-column:2/span 2}#cards button:hover{border-color:var(--gold);background:#2c2358}#cards canvas{width:100%;aspect-ratio:16/9;display:block;margin-bottom:10px;background:#141033}#cards b{font:400 26px/1.1 Forum,Georgia,serif;padding:0 16px}#cards span{font-size:16px;line-height:1.35;padding:0 16px;color:#e6d8cf}#cards i{position:absolute;top:10px;right:10px;font-style:normal;font-weight:700;font-size:14px;background:var(--gold);color:#2a0f1c;border-radius:12px;padding:3px 10px}#cards i:empty{display:none}
+@media(max-width:860px){#cards{grid-template-columns:1fr 1fr}#cards button,#cards button:nth-child(4){grid-column:auto}}@media(max-width:560px){#cards{grid-template-columns:1fr}h2{font-size:36px}}
 .row{display:flex;flex-wrap:wrap;gap:12px}
 dl{display:flex;flex-wrap:wrap;gap:8px 28px;margin:24px 0 0;font-size:16px}dl div{display:flex;gap:8px}dt{font-weight:700;color:var(--gold)}dd{margin:0}
 #pause,#end{align-items:center;justify-content:center;background:#1a1030cc}
@@ -54,12 +56,16 @@ label{display:flex;align-items:center;justify-content:space-between;gap:16px;min
   <div>
     <h1>Rintocco</h1>
     <p>Le grandi campane tacciono e il mondo si spegne. <span id="who">Sei Eco, l’ultimo suono rimasto.</span> Risvegliale tutte e quattro.</p>
-    <div id="heroes" role="radiogroup" aria-label="Scegli il personaggio"><button role="radio" aria-checked="true"><canvas aria-hidden="true"></canvas>Eco</button><button role="radio" aria-checked="false"><canvas aria-hidden="true"></canvas>Jana</button><button role="radio" aria-checked="false"><canvas aria-hidden="true"></canvas>Cavallino</button><button role="radio" aria-checked="false"><canvas aria-hidden="true"></canvas>Issohadore</button></div>
+    <div id="heroes" role="radiogroup" aria-label="Scegli il personaggio"><button role="radio" aria-checked="true"><canvas aria-hidden="true"></canvas>Eco</button><button role="radio" aria-checked="false"><canvas aria-hidden="true"></canvas>Jana</button><button role="radio" aria-checked="false"><canvas aria-hidden="true"></canvas>Mamuthone</button><button role="radio" aria-checked="false"><canvas aria-hidden="true"></canvas>Issohadore</button></div>
     <p id="move" aria-live="polite"></p>
-    <div class="row"><button id="cont" class="main" hidden>Continua</button><button id="go" class="main">Gioca</button><button id="zone" class="main">La notte dei fuochi, due personaggi</button><button id="demo">Prova la scia-ponte</button></div>
+    <div class="row"><button id="cont" class="main" hidden>Continua</button><button id="go" class="main">Scegli il mondo</button><button id="demo">Prova la scia-ponte</button></div>
     <dl><div><dt>Muoviti</dt><dd>frecce o A D</dd></div><div><dt>Salta</dt><dd>Spazio, tieni premuto per salire di più</dd></div><div><dt>Pareti</dt><dd>salta mentre le tocchi</dd></div><div><dt>Scia-ponte</dt><dd>↓ o S in aria, dopo l’arpa</dd></div><div><dt>Pausa</dt><dd>Esc</dd></div></dl>
   </div>
 </section>
+<section id="worlds" hidden><div class="wide">
+  <div class="top"><h2>Scegli il mondo</h2><button id="back">Indietro</button></div>
+  <div id="cards"></div>
+</div></section>
 <section id="pause" hidden><div class="box">
   <h2>Pausa</h2>
   <button id="resume" class="main">Riprendi</button><button id="toCp">Torna all’ultima campana</button><button id="restart">Ricomincia da capo</button><button id="home">Torna alla home</button>
@@ -68,8 +74,8 @@ label{display:flex;align-items:center;justify-content:space-between;gap:16px;min
   <label for="shake">Vibrazione dello schermo<input id="shake" type="checkbox"></label>
 </div></section>
 <section id="end" hidden><div class="box">
-  <h2 id="endT">Il mondo ha ritrovato la voce</h2><p id="stats"></p><div class="row"><button id="again" class="main">Gioca ancora</button><button id="home2">Torna alla home</button></div>
+  <h2 id="endT">Il mondo ha ritrovato la voce</h2><p id="stats"></p><div class="row"><button id="again" class="main">Gioca ancora</button><button id="more">Scegli un altro mondo</button><button id="home2">Torna alla home</button></div>
 </div></section>
-<script src="sim.js"></script><script src="art.js"></script><script src="audio.js"></script><script src="main.js"></script>
+<script src="sim.js"></script><script src="forest.js"></script><script src="art.js"></script><script src="audio.js"></script><script src="main.js"></script>
 </body>
 </html>

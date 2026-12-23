@@ -17,45 +17,63 @@ const valid = s => s && Number.isInteger(s.cp) && s.cp >= 0 && s.cp < 3 && Array
 function store() { if (demo) return; save = { cp: S.cp, harp: !!(S.ab & 8), got: [...got], playT, falls }; try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { } }
 let demo = false;
 function begin(from) {
-  last = from; demo = !!from?.demo; S = from?.zone ? newZone() : newState(from ? from.cp : -1, !!from?.harp); S.kind = heroKind; dawn = ringK = 0; fireK.fill(0);
-  if (demo && !S.zone) { S.broke = true; S.x = S.px = S.sx = 197 * T; S.y = S.py = S.sy = LV.harp.y; } got.fill(0); if (from) from.got.forEach((v, i) => { if (i < got.length) got[i] = v ? 1 : 0; });
+  last = from; demo = !!from?.demo; S = from?.world ? newWorld(from.world) : from?.zone ? newZone() : newState(from ? from.cp : -1, !!from?.harp); S.kind = heroKind; setLand(S.w); springK.fill(0); shSq.fill(0); springK[0] = 1; nTot = S.w ? LV.notes.filter(n => n.x > WX[S.w] * T && n.x < WX[S.w + 1] * T).length : LV.nMain; dawn = ringK = 0; fireK.fill(0);
+  if (demo && !S.zone && !S.w) { S.broke = true; S.x = S.px = S.sx = 197 * T; S.y = S.py = S.sy = LV.harp.y; } got.fill(0); if (from) from.got.forEach((v, i) => { if (i < got.length) got[i] = v ? 1 : 0; });
   nGot = got.reduce((a, b) => a + b, 0); playT = from?.playT || 0; falls = from?.falls || 0; sinceHeal = 0;
   lit = LV.bells.map((_, i) => S.bells >> i & 1); parts = []; waves = []; trail = []; earInit = false; for (const f of flowers) { f.o = 0; f.on = false; }
-  cam.fx = S.x; cam.fy = S.y; snap = true; stage = S.cp + 1; mode = 'play'; stop = 0; trauma = 0; Snd.layer(S.zone ? 0 : S.cp + 1); show(null); hud(); cv.focus();
+  cam.fx = S.x; cam.fy = S.y; snap = true; stage = S.cp + 1; mode = 'play'; stop = 0; trauma = 0; Snd.layer(S.zone ? 0 : S.w ? 1 : S.cp + 1); show(null); hud(); cv.focus();
   if (!from) { say('Il mondo ha perso la voce.', `${INTRO[heroKind]} ${MOVE[heroKind]}`, 8); }
 }
-let snap = true, strum = -1;
+let snap = true, strum = -1, nTot = 0; const springK = [1, 0, 0], shSq = LV.shrooms.map(() => 0);
 
 // ---------- interfaccia ----------
-const NAMES = ['Eco', 'Jana', 'Cavallino', 'Issohadore'], ART = ['Eco', 'la jana', 'il cavallino', 'l’Issohadore'], INTRO = ['Sei Eco, l’ultimo suono rimasto.', 'Sei una jana, piccola fata delle grotte.', 'Sei un cavallino della Giara.', 'Sei l’Issohadore, che guida i Mamuthones con la fune.'];
-const MOVE = ['Si aggrappa alle pareti e il suo ponte dura di più.', 'Fluttua: tieni premuto Salto in aria. A terra è un po’ più lenta.', 'Corri dritto e parte al galoppo. Scatto lungo, doppio salto più basso.', 'Tieni premuto ↓ o S per lanciare il laccio agli anelli e dondolare. Non ha la scia-ponte.'];
+const NAMES = ['Eco', 'Jana', 'Mamuthone', 'Issohadore'], ART = ['Eco', 'la jana', 'il giovane Mamuthone', 'l’Issohadore'], INTRO = ['Sei Eco, l’ultimo suono rimasto.', 'Sei una jana, piccola fata delle grotte.', 'Sei un giovane Mamuthone.', 'Sei l’Issohadore, che guida i Mamuthones con la fune.'];
+const MOVE = ['Si aggrappa alle pareti e il suo ponte dura di più.', 'Fluttua: tieni premuto Salto in aria. A terra è un po’ più lenta.', 'Carica più a lungo degli altri. Da terra, ↓ o S: i campanacci scacciano i Silenzi vicini. Doppio salto più basso.', 'Tieni premuto ↓ o S per lanciare il laccio agli anelli e dondolare. Non ha la scia-ponte.'];
 const LAZO = () => touch ? 'Tieni premuto Laccio vicino a un anello per dondolare. Lascia per volare via, o tocca Salto per una spinta.' : 'Tieni premuto ↓ o S vicino a un anello per dondolare. Lascia per volare via, o premi Salto per una spinta.';
 function pick(i, keep) {                   // le mosse di ciascuno sono in HK, dentro sim.js
-  heroKind = i; [...$('heroes').children].forEach((b, n) => b.setAttribute('aria-checked', n === i)); $('who').textContent = INTRO[i]; $('move').textContent = i === 3 && touch ? MOVE[i].replace('↓ o S', 'Laccio') : MOVE[i]; $('touch').children[2].textContent = i === 3 ? 'Laccio' : 'Scia'; $('demo').textContent = i === 3 ? 'Prova il laccio' : 'Prova la scia-ponte'; if (keep) try { localStorage.setItem('rintocco-hero', i); } catch { }
+  heroKind = i; [...$('heroes').children].forEach((b, n) => b.setAttribute('aria-checked', n === i)); $('who').textContent = INTRO[i]; $('move').textContent = touch ? MOVE[i].replace('↓ o S', i === 3 ? 'Laccio' : 'tocca Scia') : MOVE[i]; $('touch').children[2].textContent = i === 3 ? 'Laccio' : 'Scia'; $('demo').textContent = i === 3 ? 'Prova il laccio' : 'Prova la scia-ponte'; if (keep) try { localStorage.setItem('rintocco-hero', i); } catch { }
 }
 function portraits() {
-  const was = heroKind; [...$('heroes').children].forEach((b, i) => { const v = b.querySelector('canvas'), q = v.getContext('2d'); v.width = 176; v.height = 160; q.scale(...(i ? [3, 3] : [2.7, 2.7])); heroKind = i; drawHero(q, { vx: 0, vy: 0, face: 1, ground: true, dash: 0, wall: 0, gliding: false, inv: 0, hold: 0 }, [37, 31, 28, 30][i], [57, 50, 50, 50][i], { plain: true, phase: 0, sq: 0, face: 1 }, 0, 1, 0); b.onclick = () => pick(i, true); }); heroKind = was; earInit = false;
+  const was = heroKind; [...$('heroes').children].forEach((b, i) => { const v = b.querySelector('canvas'), q = v.getContext('2d'); v.width = 176; v.height = 160; q.scale(...(i ? [3, 3] : [2.7, 2.7])); heroKind = i; drawHero(q, { vx: 0, vy: 0, face: 1, ground: true, dash: 0, wall: 0, gliding: false, inv: 0, hold: 0 }, [37, 31, 32, 30][i], [57, 50, 50, 50][i], { plain: true, phase: 0, sq: 0, face: 1 }, 0, 1, 0); b.onclick = () => pick(i, true); }); heroKind = was; earInit = false;
 }
-function show(id) { for (const s of ['title', 'pause', 'end']) $(s).hidden = s !== id; $('hud').hidden = id === 'title' || id === 'end'; $('touch').hidden = !touch || id !== null; if (id) $(id).querySelector('.main:not([hidden])')?.focus({ preventScroll: true }); }
+function show(id) { for (const s of ['title', 'worlds', 'pause', 'end']) $(s).hidden = s !== id; $('hud').hidden = id === 'title' || id === 'worlds' || id === 'end'; $('touch').hidden = !touch || id !== null; if (id) $(id).querySelector('.main:not([hidden])')?.focus({ preventScroll: true }); }
 function hud() {
   $('lights').innerHTML = [0, 1, 2, 3].map(i => `<i class="${i < S.hp ? 'on' : ''}"></i>`).join(''); $('lights').setAttribute('aria-label', `Luci: ${S.hp} su 4`);
-  for (const i of ['bells', 'notes']) $(i).hidden = S.zone; $('swap').hidden = !S.duo; $('swap').textContent = S.who ? `Mamuthone ⇄ ${NAMES[heroKind]}` : `${NAMES[heroKind]} ⇄ Mamuthone`;
-  $('notes').textContent = `${nGot} / ${got.length}`; [...$('bells').children].forEach((b, i) => b.classList.toggle('on', !!(S.bells >> i & 1)));
+  $('bells').hidden = S.zone || S.w > 0; $('notes').hidden = S.zone; $('swap').hidden = !S.duo; $('swap').textContent = S.who ? `${heroKind === 2 ? 'Grande' : 'Mamuthone'} ⇄ ${heroKind === 2 ? 'Giovane' : NAMES[heroKind]}` : `${heroKind === 2 ? 'Giovane' : NAMES[heroKind]} ⇄ ${heroKind === 2 ? 'Grande' : 'Mamuthone'}`;
+  $('notes').textContent = `${nGot} / ${nTot}`; [...$('bells').children].forEach((b, i) => b.classList.toggle('on', !!(S.bells >> i & 1)));
 }
 let sayT; function say(a, b, s = 5) { if (mode === 'title') return; $('say').innerHTML = `<b></b><span></span>`; $('say').firstChild.textContent = a; $('say').lastChild.textContent = b; $('say').classList.add('on'); clearTimeout(sayT); sayT = setTimeout(() => $('say').classList.remove('on'), s * 1000); }
-function pause(p) { if (p && mode === 'play') { mode = 'pause'; $('say').classList.remove('on'); Snd.pause(true); $('toCp').textContent = S.zone ? 'Torna all’ultimo falò' : 'Torna all’ultima campana'; show('pause'); clearInput(); } else if (!p && mode === 'pause') { mode = 'play'; Snd.pause(false); show(null); cv.focus(); } }
+function pause(p) { if (p && mode === 'play') { mode = 'pause'; $('say').classList.remove('on'); Snd.pause(true); $('toCp').textContent = S.zone ? 'Torna all’ultimo falò' : S.w ? 'Torna all’ultima domus' : 'Torna all’ultima campana'; show('pause'); clearInput(); } else if (!p && mode === 'pause') { mode = 'play'; Snd.pause(false); show(null); cv.focus(); } }
 const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-$('go').onclick = () => { Snd.start(); begin(null); };
+$('go').onclick = () => { Snd.start(); worlds(); };
+// ---------- scelta del mondo ----------
+const done = { get v() { try { return +localStorage.getItem('rintocco-mondi') || 0; } catch { return 0; } }, add(b) { try { localStorage.setItem('rintocco-mondi', this.v | 1 << b); } catch { } } };
+const CARDS = [
+  ['Le grandi campane', 'Il primo viaggio: quattro campane da risvegliare.', 0, () => begin(null)],
+  ['Il bosco delle janas', 'Notte di lucciole. I funghi ti fanno rimbalzare.', 1, () => wood(1)],
+  ['La sughereta d’oro', 'Mattino, cascate e foglie che reggono solo un attimo.', 2, () => wood(2)],
+  ['Il lago della luna', 'Glicini sull’acqua. I semi di luna ridanno scatto e salto.', 3, () => wood(3)],
+  ['La notte dei fuochi', 'Inverno tra i nuraghi, in coppia con il grande Mamuthone.', 4, () => { begin({ zone: true, demo: true, got: [] }); say('La notte dei fuochi', 'I Mamuthones sono diventati pietra e l’inverno non finisce. Cerca il primo.', 6); }],
+];
+const HINT = [, 'Salta sui funghi luminosi: ti lanciano in alto. In fondo c’è il cuore del bosco.', 'Le foglie cedono dopo un attimo. Nelle correnti tieni premuto Salto per salire.', 'Tocca i semi di luna in aria: ridanno scatto e doppio salto.'];
+const wood = k => { begin({ world: k, demo: true, got: [] }); say(WOODS[k].name, HINT[k], 7); };
+CARDS.forEach(([n, d, b, go]) => { const e = document.createElement('button'); e.innerHTML = '<canvas width="480" height="270" aria-hidden="true"></canvas><b></b><span></span><i></i>'; e.children[1].textContent = n; e.children[2].textContent = d; e.onclick = () => { Snd.start(); go(); }; $('cards').append(e); });
+let painted = 0;
+function worlds() {                        // le miniature si dipingono una alla volta, la prima volta che si apre la pagina
+  mode = 'title'; show('worlds'); $('worlds').scrollTop = 0; [...$('cards').children].forEach((e, i) => { e.children[3].textContent = done.v >> CARDS[i][2] & 1 ? 'Completato' : ''; }); $('cards').children[0].focus({ preventScroll: true });
+  const next = () => { if (painted >= CARDS.length) return; const i = painted++, v = $('cards').children[i].firstChild, q = v.getContext('2d'), h = 690, w = h * 16 / 9; q.scale(v.height / h, v.height / h); if (i > 0 && i < 4) { drawForest(q, w, h, { x: WX[i] * T + 900, y: 800 }, i, .15, 3, .3); for (const id of [...woodCache.keys()]) if (id.endsWith('_0.3')) woodCache.delete(id); } else drawSky(q, w, h, { x: 1500, y: 1500 }, i ? palZone(.12) : palAt(1.6), i ? 2.7 : 1.6, 3, i > 0); setTimeout(next, 30); };
+  setTimeout(next, 60);
+}
+$('back').onclick = () => title(); $('more').onclick = () => { $('home2').onclick(); worlds(); };
 $('cont').onclick = () => { Snd.start(); begin(save); };
 $('demo').onclick = () => { Snd.start(); begin({ cp: 1, demo: true, got: [] }); heroKind === 3 ? say('Il laccio', LAZO(), 8) : say('Suona l’arpa', 'Raggiungila per sbloccare la scia-ponte.', 4); };
-$('zone').onclick = () => { Snd.start(); begin({ zone: true, demo: true, got: [] }); say('La notte dei fuochi', 'I Mamuthones sono diventati pietra e l’inverno non finisce. Cerca il primo.', 6); };
 $('resume').onclick = () => pause(false); $('pbtn').onclick = () => pause(true);
 $('toCp').onclick = () => { pause(false); S.hp = 0; respawn(S); snap = true; hud(); };
 $('again').onclick = () => { if (!demo) try { localStorage.removeItem(KEY); } catch { } if (!demo) save = null; begin(demo ? last : null); };
 $('restart').onclick = () => { Snd.pause(false); $('again').onclick(); };
 // alla schermata iniziale: prima salva, così «Continua» riparte dall'ultima campana
 function title() {
-  $('cont').hidden = !save; $('go').textContent = save ? 'Nuova partita' : 'Gioca'; S = newState(); S.x = S.px = LV.bells[3].x - 150; S.y = S.py = LV.bells[3].y; stage = .8;
+  $('cont').hidden = !save; setLand(0); S = newState(); S.x = S.px = LV.bells[3].x - 150; S.y = S.py = LV.bells[3].y; stage = .8;
   parts = []; waves = []; trail = []; lit.fill(0); flash = trauma = stop = 0; earInit = false; snap = true; mode = 'title'; portraits(); $('say').classList.remove('on'); clearInput(); show('title');
 }
 $('home').onclick = $('home2').onclick = () => { if (!demo && !S.win && S.cp >= 0) store(); Snd.pause(false); Snd.layer(0); title(); };
@@ -67,7 +85,7 @@ const keys = new Set(), tch = { l: 0, r: 0, j: 0, d: 0, b: 0, s: 0 }; let touch 
 const MAP = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', Space: 'j', ArrowUp: 'j', KeyW: 'j', KeyZ: 'j', KeyC: 'j', ShiftLeft: 'd', ShiftRight: 'd', KeyX: 'd', KeyK: 'd', KeyJ: 'j', ArrowDown: 'b', KeyS: 'b', KeyF: 'b', KeyQ: 's', Tab: 's', KeyE: 's' };
 const clearInput = () => { keys.clear(); tch.l = tch.r = tch.j = tch.d = tch.b = tch.s = 0; };
 addEventListener('keydown', e => {
-  if (e.code === 'Escape' || e.code === 'KeyP') { if (!e.repeat) pause(mode === 'play'); return; }
+  if (e.code === 'Escape' || e.code === 'KeyP') { if (!e.repeat) { if (!$('worlds').hidden) title(); else pause(mode === 'play'); } return; }
   if (mode === 'play' && MAP[e.code] && !e.metaKey && !e.ctrlKey) { keys.add(e.code); e.preventDefault(); }
 });
 addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => { clearInput(); if (!G.manual) pause(true); }); document.addEventListener('visibilitychange', () => document.hidden && !G.manual && pause(true));
@@ -98,11 +116,16 @@ function events() {
     if (n === 'djump') { A.sqv = -8; wave(x, y, 60, .35, '#ffd9a0', 3); burst(x, y, 9, 150, '#ffd9a0'); }
     if (n === 'dash') { wave(x, y - 20, 70, .3, '#fff0d8', 4); trauma = Math.max(trauma, .18); }
     if (n === 'swap') { wave(x, y - 26, 80, .4, S.who ? '#ff9a4a' : '#7fe9d8', 5); hud(); if (Math.hypot(S.x - cam.fx, S.y - cam.fy) > 1100) snap = true; }
+    if (n === 'peal') { A.ring = 1; A.sqv = 7; trauma = Math.max(trauma, .25); for (let i = 0; i < 3; i++) wave(x, y - 24, 130 + i * 50, .45 + i * .14, i % 2 ? '#ffe2a0' : '#ff9a4a', 6); }
+    if (n === 'bounce') { shSq[a] = 1; const m = LV.shrooms[a], q = S.w === 1 ? ['#ff8fb4', '#ffe0b8', '#fff'] : ['#c9a8ff', '#ffd6ef', '#fff']; now2().sqv = -11; burst(m.x, m.y - 34, 22, 300, q); wave(m.x, m.y - 30, 150, .5, q[0], 6); }
+    if (n === 'seed') { const m = LV.seeds[a]; burst(m.x, m.y, 20, 260, ['#ffd6ef', '#fff', '#ffd36e']); wave(m.x, m.y, 110, .45, '#ffd6ef', 5); }
+    if (n === 'leaf') burst(LV.leaves[a].x + 52, LV.leaves[a].y + 8, 7, 90, S.w === 3 ? '#ffc1de' : '#f2d36b');
+    if (n === 'spring') { const q = LV.worlds[S.w].cps[a]; wave(q.x + 46, q.y - 20, 420, 1, '#ffd38a', 7); burst(q.x + 46, q.y - 20, 30, 260, ['#ffd38a', '#fff3c4']); hud(); Snd.layer(a + 1); say('La domus si accende', 'Se cadi, riparti da qui.', 3); }
+    if (n === 'heart') { const q = LV.worlds[S.w].heart, C = WOODS[S.w].mote; trauma = .7; flash = -1; done.add(S.w); Snd.layer(3); for (let i = 0; i < 5; i++) setTimeout(() => wave(q.x + 80, q.y - 170, 2200, 2.4, C[i % 3], 11), i * 380); burst(q.x + 80, q.y - 170, 90, 620, C); say('Il cuore del bosco batte di nuovo', '', 6); setTimeout(() => { if (S.win && S.w) { mode = 'end'; $('endT').textContent = 'Il bosco si è risvegliato'; $('stats').textContent = `${WOODS[S.w].name}. Tempo ${fmt(playT)}. Note raccolte: ${nGot} su ${nTot}. Cadute: ${falls}.`; show('end'); } }, 8000); }
     if (n === 'hook') { const h = LV.hooks[a]; wave(h.x, h.y, 70, .35, '#ffe2a0', 4); burst(h.x, h.y, 7, 120, ['#ffe2a0', '#fff']); A.sqv = -5; }
     if (n === 'unhook') wave(x, y - 16, 50, .3, '#ffe2a0', 3);
     if (n === 'pull') { wave(S.o.x, S.o.y - 30, 90, .4, '#ffe2a0', 5); trauma = Math.max(trauma, .2); }
     if (n === 'pulled') { AM.sqv = 9; trauma = Math.max(trauma, .4); for (let i = 0; i < 12; i++) P(S.o.x + (Math.random() - .5) * 40, S.o.y - 3, (Math.random() - .5) * 260, -30 - Math.random() * 70, .5, 8 + Math.random() * 8, '#c9d8f0', { soft: 1, a: .4 }); }
-    if (n === 'gallop') { wave(x, y - 16, 90, .35, '#ffd38a', 4); A.sqv = 4; }
     if (n === 'charge') { AM.sqv = 6; trauma = Math.max(trauma, .25); }
     if (n === 'ring') { AM.sqv = 7; ringK = 1; trauma = Math.max(trauma, .3); for (let i = 0; i < 3; i++) wave(x, y - 34, 170 + i * 90, .5 + i * .16, i % 2 ? '#ffe2a0' : '#ff9a4a', 6); if (S.brT > 0) burst(x, y, 12, 180, ['#7fe9d8', '#ffe2a0']); }
     if (n === 'smash') { for (let i = 0; i < 40; i++) P(a + S.face * 24, y - Math.random() * 230, S.face * (60 + Math.random() * 420), -260 + Math.random() * 300, .7 + Math.random() * .6, 5 + Math.random() * 11, i % 3 ? '#3b4a74' : '#dce9fb', { g: 900, sq: 1 }); stop = .09; trauma = .8; }
@@ -110,7 +133,7 @@ function events() {
     if (n === 'lever') { wave(LV.lever.x, LV.lever.y - 70, 300, .8, '#ffe2a0', 6); say('Il cancello resta aperto', 'Ora può passare anche lui.', 4); }
     if (n === 'gate') trauma = Math.max(trauma, .3);
     if (n === 'camp') { burst(LV.fires[a].x, LV.fires[a].y - 20, 24, 260, ['#ff9a4a', '#ffe2a0']); hud(); Snd.layer(Math.min(3, a)); const h = [, ['La piastra di pietra', `Serve peso. Lascia lì il Mamuthone e passa con ${ART[heroKind]}.`], S.kind === 3 ? ['Troppo largo per lui', 'Attraversa con l’Issohadore dondolando all’anello. Poi, dall’altra parte, lancia il laccio al Mamuthone.'] : ['Troppo largo per lui', 'Usa chi sa planare e tendi la scia. Poi cambia: i campanacci del Mamuthone la rinnovano.'], ['Il maestrale', `Il vento respinge ${ART[heroKind]}. Sali sulle spalle del Mamuthone.`], ['La grande pira', 'Portali entrambi al centro, poi suona i campanacci.']][a]; if (h) say(...h, 7); }
-    if (n === 'pyre') { trauma = 1; flash = -1; ringK = 1; for (let i = 0; i < 5; i++) setTimeout(() => wave(LV.pyre.x, LV.pyre.y - 60, 2000, 2.2, i % 2 ? '#ffe2a0' : '#ff8a3c', 11), i * 380); burst(LV.pyre.x, LV.pyre.y - 40, 90, 620, ['#ff8a3c', '#ffe2a0', '#ff5a24']); Snd.layer(3); setTimeout(() => { if (S.win && S.zone) { mode = 'end'; $('stats').textContent = `Tempo ${fmt(playT)}. Cadute: ${falls}.`; $('endT').textContent = 'I Mamuthones danzano di nuovo'; show('end'); } }, 7500); }
+    if (n === 'pyre') { done.add(4); trauma = 1; flash = -1; ringK = 1; for (let i = 0; i < 5; i++) setTimeout(() => wave(LV.pyre.x, LV.pyre.y - 60, 2000, 2.2, i % 2 ? '#ffe2a0' : '#ff8a3c', 11), i * 380); burst(LV.pyre.x, LV.pyre.y - 40, 90, 620, ['#ff8a3c', '#ffe2a0', '#ff5a24']); Snd.layer(3); setTimeout(() => { if (S.win && S.zone) { mode = 'end'; $('stats').textContent = `Tempo ${fmt(playT)}. Cadute: ${falls}.`; $('endT').textContent = 'I Mamuthones danzano di nuovo'; show('end'); } }, 7500); }
     if (n === 'bridge') { A.sqv = 8; strum = -1; wave(x, y, 150, .5, '#7fe9d8', 6); burst(x, y, 16, 210, ['#7fe9d8', '#ffe2a0', '#fff']); }
     if (n === 'harp') { store(); wave(x, y - 80, 900, 1.8, '#7fe9d8', 8); burst(x, y - 80, 44, 380, ['#7fe9d8', '#ffe2a0', '#fff']); flash = -.6; hud(); setTimeout(() => S.kind === 3 ? say('Il laccio', LAZO(), 8) : say('La scia-ponte', touch ? 'In aria tocca Scia: il percorso appena fatto diventa solido. Si ricarica quando tocchi terra.' : 'In aria premi ↓ o S: il percorso appena fatto diventa solido. Si ricarica quando tocchi terra.', 8), 700); }
     if (n === 'chime') { wave(x, y - 60, 620, 1.1, '#9ff0e2', 5); burst(LV.chimes[a].x, LV.chimes[a].y - 84, 14, 170, ['#9ff0e2', '#fff']); chSw[a] = 1; if (a === 0 && !S.told) { S.told = 1; say('Una campanella!', 'Il suo suono rende solide le piattaforme d’eco, ma solo per pochi secondi.', 6); } }
@@ -122,7 +145,7 @@ function events() {
     if (n === 'bell') {
       const b = LV.bells[a], big = a === 3; swing[a].v = big ? 1.1 : 2.6; trauma = big ? 1 : .6; flash = -1; for (let i = 0; i < 4; i++) setTimeout(() => wave(b.x, b.y - 150 * b.size, big ? 2600 : 1500, 2.4, i % 2 ? '#ffd38a' : '#fff4dc', big ? 14 : 9), i * 330);
       burst(b.x, b.y - 140 * b.size, 60, 520, ['#ffd38a', '#ff9a5c', '#fff4dc']); Snd.layer(a + 1); hud();
-      if (big) { if (!demo) { try { localStorage.removeItem(KEY); } catch { } save = null; } setTimeout(() => { if (S.win) { mode = 'end'; $('endT').textContent = 'Il mondo ha ritrovato la voce'; $('stats').textContent = `Tempo ${fmt(playT)}. Note raccolte: ${nGot} su ${got.length}. Cadute: ${falls}.`; show('end'); } }, 6500); }
+      if (big) { done.add(0); if (!demo) { try { localStorage.removeItem(KEY); } catch { } save = null; } setTimeout(() => { if (S.win) { mode = 'end'; $('endT').textContent = 'Il mondo ha ritrovato la voce'; $('stats').textContent = `Tempo ${fmt(playT)}. Note raccolte: ${nGot} su ${nTot}. Cadute: ${falls}.`; show('end'); } }, 6500); }
       else { store(); setTimeout(() => say(...TEXT[a], 7), 900); }
     }
   }
@@ -138,7 +161,7 @@ function camera(dt, x, y) {
   const e = r => 1 - Math.exp(-r * dt); cam.look += ((S.vx / K.run) * 95 + S.face * 30 - cam.look) * e(2.2); cam.fx += (x - cam.fx) * e(9);
   if (S.ground || S.gliding || S.wall) cam.fy += (y - cam.fy) * e(5); const dz = 105; if (y < cam.fy - dz) cam.fy += (y + dz - cam.fy) * e(9); if (y > cam.fy + 40) cam.fy += (y - 40 - cam.fy) * e(14);
   cam.zoom += ((S.win ? .8 : S.hold > 0 ? 1.1 : 1) - cam.zoom) * e(S.win ? 1 : 2.4); if (snap) { cam.fx = x; cam.fy = y; cam.look = 0; }
-  const w = W / cam.zoom, h = H / cam.zoom; cam.w = w; cam.h = h; cam.x = clamp(cam.fx + cam.look - w * .46, S.zone ? ZX : 0, (S.zone ? GW : 322) * T - w); cam.y = Math.min(cam.fy - h * (S.win ? .72 : .6), SEA + 130 - h); snap = false;
+  const w = W / cam.zoom, h = H / cam.zoom; cam.w = w; cam.h = h; cam.x = clamp(cam.fx + cam.look - w * .46, S.w ? WX[S.w] * T + 40 : S.zone ? ZX : 0, (S.w ? WX[S.w + 1] - 1 : S.zone ? 450 : 322) * T - w); cam.y = Math.min(cam.fy - h * (S.win ? .72 : .6), SEA + 130 - h); snap = false;
   if (mode === 'title') { cam.x = clamp(LV.bells[3].x - w * (W > H ? .7 : .5), 0, 322 * T - w * .82); cam.y = LV.bells[3].y - h * (W > H ? .84 : .62); }
   trauma = Math.max(0, trauma - dt * 1.3); if (opt.shake) { const k = trauma * trauma; cam.x += Math.sin(now * 51) * 11 * k; cam.y += Math.sin(now * 69) * 8 * k; }
 }
@@ -153,13 +176,13 @@ function resize() {
 new ResizeObserver(() => { resize(); if (mode !== 'play') frameDraw(0, 1); }).observe(cv);
 
 function frameDraw(dt, k) {
-  const x = lerp(S.px, S.x, k), y = lerp(S.py, S.y, k), t = now; camera(dt, x, y); const bellsN = [0, 1, 2, 3].reduce((n, i) => n + (S.bells >> i & 1), 0); if (mode !== 'title') stage += (bellsN - stage) * (1 - Math.exp(-.9 * dt)); const Z = S.zone; dawn += ((S.win ? 1 : 0) - dawn) * (1 - Math.exp(-.5 * dt)); ringK *= Math.exp(-3.4 * dt); const Pl = Z ? palZone(dawn) : palAt(stage), z = view * cam.zoom, Vw = cam.w, Vh = cam.h;
-  c.setTransform(view, 0, 0, view, 0, 0); drawSky(c, W, H, cam, Pl, Z ? 2.7 + dawn * .5 : stage, t, Z);
-  const day = Z ? 0 : clamp((stage - 1.8) / 1.2, 0, 1), world = () => c.setTransform(z, 0, 0, z, -cam.x * z, -cam.y * z), on = (a, m = 200) => a > cam.x - m && a < cam.x + Vw + m; world();
+  const x = lerp(S.px, S.x, k), y = lerp(S.py, S.y, k), t = now; camera(dt, x, y); const bellsN = [0, 1, 2, 3].reduce((n, i) => n + (S.bells >> i & 1), 0); if (mode !== 'title') stage += (bellsN - stage) * (1 - Math.exp(-.9 * dt)); const Z = S.zone; dawn += ((S.win ? 1 : 0) - dawn) * (1 - Math.exp(-.5 * dt)); ringK *= Math.exp(-3.4 * dt); const Wd = S.w; A.ring = (A.ring || 0) * Math.exp(-3.4 * dt); const Pl = Wd ? { cloud: hex(WOODS[Wd].fog) } : Z ? palZone(dawn) : palAt(stage), z = view * cam.zoom, Vw = cam.w, Vh = cam.h;
+  c.setTransform(view, 0, 0, view, 0, 0); if (Wd) forestBack(c, W, H, cam, Wd, dawn, t, view); else drawSky(c, W, H, cam, Pl, Z ? 2.7 + dawn * .5 : stage, t, Z);
+  const day = Wd ? (Wd === 2 ? .7 : 0) : Z ? 0 : clamp((stage - 1.8) / 1.2, 0, 1), world = () => c.setTransform(z, 0, 0, z, -cam.x * z, -cam.y * z), on = (a, m = 200) => a > cam.x - m && a < cam.x + Vw + m; world();
   // correnti d'aria
   for (const w of LV.drafts) if (on(w.x, 300)) { c.globalCompositeOperation = 'lighter'; c.globalAlpha = S.ab & 4 ? .3 : .08; c.drawImage(glow('#bef0e6'), w.x - w.w * .35, w.y - w.h * .2, w.w * 1.7, w.h * 1.4); c.strokeStyle = '#eafff8'; c.lineWidth = 2; for (let i = 0; i < 16; i++) { const u = (hash(i, 2) + t * (.16 + hash(i, 4) * .14)) % 1, yy = w.y + w.h * (1 - u), xx = w.x + w.w * (.12 + .76 * hash(i, 1)) + Math.sin(t * 2 + i) * 8; c.globalAlpha = Math.sin(u * Math.PI) * (S.ab & 4 ? .55 : .15); c.beginPath(); c.moveTo(xx, yy); c.quadraticCurveTo(xx + 9 * Math.sin(t + i), yy + 34, xx, yy + 72); c.stroke(); } c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; }
   drawTerrain(c, cam, Vw, Vh);
-  const eb = S.who ? S.o : S, ex = lerp(eb.px, eb.x, k), ey = lerp(eb.py, eb.y, k), mb = S.duo ? S.who ? S : S.o : null; if (Z) zoneBack(c, t, dt);
+  const eb = S.who ? S.o : S, ex = lerp(eb.px, eb.x, k), ey = lerp(eb.py, eb.y, k), mb = S.duo ? S.who ? S : S.o : null; if (Z) zoneBack(c, t, dt); if (Wd) woodBack(c, Wd, t, dt, on);
   // muro incrinato
   if (!S.broke && on(177 * T)) { const X = 177 * T, Y = (22 + OY) * T, g = c.createLinearGradient(X, 0, X + T, 0); g.addColorStop(0, '#5b3566'); g.addColorStop(1, '#24163a'); c.fillStyle = g; c.fillRect(X - 3, Y - 8, T + 6, 8 * T + 16); c.strokeStyle = '#ff9ac0'; c.lineWidth = 2; c.globalAlpha = .55 + .35 * Math.sin(t * 3); c.beginPath(); for (let q = 0; q < 4; q++) { let a = X + 18, b = Y + 24 + q * 78; c.moveTo(a, b); for (let i = 0; i < 5; i++) { a = X + 4 + hash(i, q) * 32; b += 14; c.lineTo(a, b); } } c.stroke(); c.globalAlpha = 1; drawGlow(c, X + 10, Y + 160, 150, '#ff7fae', .18); }
   // erba mossa da vento, passaggio e rintocchi
@@ -185,7 +208,6 @@ function frameDraw(dt, k) {
     const sp = Math.hypot(eb.vx, eb.vy); for (const p of trail) p.life -= dt; trail = trail.filter(p => p.life > 0);
     if (!(S.dead > 0)) trail.push({ x: ex, y: ey - 17, life: TRAIL, s: (q?.s || 0) + d, w: eb.dash > 0 ? 15 : clamp(sp / 340, 0, 1.3) * 8.5 });
     if (sp > 150 && !(S.dead > 0) && Math.random() < dt * 26) P(ex - eb.face * 8, ey - 12 - Math.random() * 26, -eb.vx * .12, -14 - Math.random() * 26, .7 + Math.random() * .5, 3 + Math.random() * 3, Math.random() < .5 ? '#ffd38a' : '#ff8a5c');
-    if (S.gal > 59 && eb.ground && Math.random() < .5) P(ex - eb.face * 16, ey - 3, -eb.face * (30 + Math.random() * 70), -20 - Math.random() * 60, .45, 6 + Math.random() * 6, Z ? '#dce9fb' : '#ffcf9a', { soft: 1, a: .35 });
     if (S.who && S.dash > 0) P(x - S.face * 16, y - 4, -S.face * (60 + Math.random() * 90), -30 - Math.random() * 90, .5, 9 + Math.random() * 8, '#c9d8f0', { soft: 1, a: .4 });
   }
   if (S.kind === 3) {
@@ -213,7 +235,11 @@ function frameDraw(dt, k) {
   const inC = x > 155 * T && x < 194 * T && y > 26 * T ? 1 : 0; caveK += (inC - caveK) * Math.min(1, dt * 2.5);
   if (caveK > .02) { const q = dark.width / Vw; dx.setTransform(1, 0, 0, 1, 0, 0); dx.globalCompositeOperation = 'copy'; dx.fillStyle = `rgba(12,6,28,${caveK * .72})`; dx.fillRect(0, 0, dark.width, dark.height); dx.globalCompositeOperation = 'destination-out'; dx.setTransform(q, 0, 0, q, -cam.x * q, -cam.y * q); drawGlow(dx, x, y - 24, 390, '#ffffff', 1); drawGlow(dx, x, y - 24, 230, '#ffffff', .8); for (const l of lanterns) if (on(l[0] * T, 300)) drawGlow(dx, l[0] * T, (l[1] + OY) * T - 43, 230, '#ffffff', 1); for (const s of LV.spikes) if (on(s.x, 400)) for (let i = 0; i < s.w; i += 70) drawGlow(dx, s.x + i + 30, s.y - 14, 100, '#ffffff', .7); LV.foes.forEach((f, i) => { if (!(S.foeDead >> i & 1)) { const p = foePos(f, S.t); drawGlow(dx, p.x, p.y - 24, 90, '#ffffff', .7); } }); if (!S.broke) drawGlow(dx, 177.5 * T, (26 + OY) * T, 200, '#ffffff', .8); c.drawImage(dark, 0, 0, Vw, Vh); }
   c.setTransform(1, 0, 0, 1, 0, 0);
-  if (Z) snow(c, t, x); else dust(c, t);
+  if (Wd) {                                // rami e felci in primo piano, poi lucciole o petali
+    c.setTransform(view, 0, 0, view, 0, 0); const F = bakeWood(Wd, 4, .5), o = -((cam.x * 1.28) % FP + FP) % FP, d = clamp((cam.y - 800) * .06, -26, 26); c.globalAlpha = .92;
+    for (let a = o; a < W; a += FP) { c.drawImage(F, 0, 420, FP * .5, 230, a, H + 150 - 1130 + 840 - d, FP, 460); c.drawImage(F, 0, 60, FP * .5, 170, a, -110 - d, FP, 340); }
+    c.globalAlpha = 1; motes(c, W, H, cam, Wd, t, dawn);
+  } else if (Z) snow(c, t, x); else dust(c, t);
   // bagliore diffuso
   sx.globalCompositeOperation = 'copy'; sx.drawImage(cv, 0, 0, small.width, small.height); sx.globalCompositeOperation = 'multiply'; sx.drawImage(small, 0, 0); c.globalCompositeOperation = 'screen'; c.globalAlpha = .34 - day * .2; c.imageSmoothingQuality = 'high'; c.drawImage(small, 0, 0, W, H); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
   const v = c.createRadialGradient(W / 2, H * .5, H * .45, W / 2, H * .5, Math.max(W, H) * .72); v.addColorStop(0, 'rgba(14,6,30,0)'); v.addColorStop(1, 'rgba(14,6,30,.55)'); c.fillStyle = v; c.fillRect(0, 0, W, H);
@@ -226,6 +252,12 @@ function dust(c, t) {                      // pulviscolo dorato in primo piano
 function snow(c, t, x) {                   // neve, di traverso dove soffia il maestrale
   const w = LV.wind, g = clamp(1 - Math.max(0, Math.abs(x - w.x - w.w / 2) - w.w / 2) / 300, 0, 1); gust += (g - gust) * .04; c.setTransform(view, 0, 0, view, 0, 0); c.strokeStyle = '#eaf2ff'; c.lineCap = 'round'; drift += (18 + gust * 620) / 60;
   for (let i = 0; i < 110; i++) { const d = .5 + hash(i, 1), X = ((hash(i, 2) * W * 1.5 - drift * d + Math.sin(t + i) * 14 - cam.x * d) % (W + 60) + W + 60) % (W + 60) - 30, Y = ((hash(i, 3) * H + t * (34 + 40 * d) - cam.y * d) % (H + 40) + H + 40) % (H + 40) - 20; c.globalAlpha = .3 + d * .3; c.lineWidth = 1.2 + d * 1.7; c.beginPath(); c.moveTo(X, Y); c.lineTo(X + .1 + gust * 34 * d, Y - gust * 5); c.stroke(); } c.globalAlpha = 1;
+}
+function woodBack(c, k, t, dt, on) {
+  const w = LV.worlds[k]; w.cps.forEach((p, i) => { springK[i] += ((S.fire >= i ? 1 : 0) - springK[i]) * Math.min(1, dt * 3); if (on(p.x)) drawSpring(c, p, springK[i], t, k); });
+  LV.shrooms.forEach((m, i) => { shSq[i] *= Math.exp(-5 * dt); if (on(m.x)) drawShroom(c, m, shSq[i] * Math.cos((1 - shSq[i]) * 9), t, k); });
+  LV.leaves.forEach((e, i) => { if (on(e.x)) drawLeaf(c, e, S.t - S.lf[i], t, k); }); LV.seeds.forEach((m, i) => { if (on(m.x)) drawSeed(c, m, S.t - S.sd[i] > 2.4, t); });
+  if (on(w.heart.x, 900)) drawHeart(c, k, w.heart, dawn, t);
 }
 let gust = 0, drift = 0;
 const DANCE = [426.6, 428.6, 430.6, 439.2, 441.2, 443.2];

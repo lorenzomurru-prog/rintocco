@@ -1,9 +1,10 @@
 'use strict';
 // Rintocco: livello e fisica. Nessun accesso al DOM, così si può simulare anche in Node.
 // Misure in "tile" (1 tile = 40 unità). La y cresce verso il basso.
-const T = 40, GW = 450, GH = 68, OY = 4, DT = 1 / 120;
+const T = 40, GW = 840, GH = 68, OY = 4, DT = 1 / 120;
 const SEA = (54 + OY) * T;                 // superficie del mare di nuvole
 const ZX = 326 * T;                        // da qui in poi: la notte dei fuochi
+const WX = [0, 450, 580, 710, 840];         // i tre boschi: colonna d'inizio di ciascuno
 const bw = S => S.who ? 32 : 22, bh = S => S.who ? 46 : 34;   // corpo: 0 = Eco, 1 = Mamuthone
 const ABIL = { DOUBLE: 1, DASH: 2, GLIDE: 4, BRIDGE: 8 };
 
@@ -32,6 +33,11 @@ const LV = (() => {
   R(322, -4, 8, 68); R(330, 30, 57, 40); R(356, -4, 12, 28); R(360, 24, 1, 6, 3);
   R(374, -4, 8, 28); R(377, 24, 1, 6, 9); R(397, 30, 53, 40);
   R(416, -4, 5, 28); R(418, 24, 1, 6, 4); R(448, -4, 2, 70);
+  // G. I boschi. Coordinate relative all'inizio del bosco
+  const B = (k, l) => { R(WX[k], -4, 3, 72); R(WX[k] + 127, -4, 3, 72); for (const [x, y, w, h] of l) R(WX[k] + x, y, w, h); };
+  B(1, [[3, 32, 12, 36], [15, 30, 9, 38], [26, 33, 4, 35], [32, 25, 9, 3], [44, 29, 5, 2], [51, 31, 14, 37], [66, 33, 3, 35], [71, 28, 3, 2], [76, 20, 8, 2], [87, 22, 5, 2], [94, 19, 12, 3], [109, 30, 18, 38]]);
+  B(2, [[3, 34, 14, 34], [33, 27, 10, 41], [49, 14, 7, 3], [76, 14, 8, 3], [86, 30, 17, 38], [108, 16, 5, 2], [117, 18, 10, 50]]);
+  B(3, [[3, 30, 12, 38], [33, 29, 9, 39], [44, 22, 3, 1], [50, 14, 8, 3], [78, 12, 7, 3], [88, 28, 6, 2], [106, 26, 3, 2], [116, 16, 11, 52]]);
   const px = (x, y) => ({ x: x * T, y: (y + OY) * T });
   const notes = [];
   const arc = (x0, y0, x1, y1, n, h = 0) => {
@@ -50,8 +56,21 @@ const LV = (() => {
   arc(291.5, 13, 291.5, 4, 4);
   // le note nuove vanno in fondo: i salvataggi usano l'indice
   arc(209, 26, 215, 24.5, 4, 1.5); arc(218, 24.5, 225, 26, 4, 1.5); arc(235, 24, 237.5, 19, 4); arc(246, 16, 262, 24, 7, 2);
+  const nMain = notes.length, A = (k, ...a) => arc(WX[k] + a[0], a[1], WX[k] + a[2], a[3], a[4], a[5] || 0);
+  A(1, 8, 30.5, 13, 30.5, 3); A(1, 27.5, 30, 28.5, 23.5, 4); A(1, 34, 23.5, 39, 23.5, 3); A(1, 45, 27, 48, 27, 2); A(1, 58.5, 28, 62, 28, 3, .8); A(1, 67.5, 30, 72, 24, 4); A(1, 73, 22, 76, 18, 3); A(1, 88, 20, 91, 20, 2); A(1, 97, 17, 104, 17, 4); A(1, 107, 19, 112, 27, 4);
+  A(2, 8, 32.5, 14, 32.5, 3); A(2, 20.7, 30, 29.7, 26, 3); A(2, 46.2, 26, 46.2, 14, 5); A(2, 50, 12, 55, 12, 3); A(2, 59.7, 13, 73.2, 11, 4); A(2, 78, 12, 82, 12, 2); A(2, 92, 27, 96, 27, 3, 1); A(2, 105.2, 27, 105.2, 14, 5); A(2, 109, 14, 112, 14, 2);
+  A(3, 7, 28.5, 12, 28.5, 3); A(3, 17, 27, 31, 26, 6, .8); A(3, 35, 27.3, 40, 27.3, 3); A(3, 47.5, 20.5, 49.5, 12.5, 5); A(3, 52, 12, 56, 12, 2); A(3, 60, 11, 76, 10, 6, .5); A(3, 86, 16, 90, 25, 4); A(3, 96, 25, 104, 21, 4); A(3, 111, 17, 115, 14, 3);
+  const at = (k, x, y) => px(WX[k] + x, y);
   return {
-    g, notes,
+    g, notes, nMain,
+    // checkpoint, cuore da risvegliare e nota iniziale/finale di ogni bosco
+    worlds: [null,
+      { cps: [at(1, 6, 32), at(1, 55, 31), at(1, 98, 19)], heart: at(1, 119, 30) },
+      { cps: [at(2, 6, 34), at(2, 36, 27), at(2, 80, 14)], heart: at(2, 122, 18) },
+      { cps: [at(3, 6, 30), at(3, 36, 29), at(3, 81, 12)], heart: at(3, 121.5, 16) }],
+    shrooms: [at(1, 28, 33), at(1, 67.5, 33), at(1, 72.5, 28), at(3, 107.5, 26), at(3, 40.8, 29)],
+    leaves: [[2, 19.5, 32], [2, 24, 30], [2, 28.5, 28], [2, 58.5, 15], [2, 63, 17], [2, 67.5, 15], [2, 72, 13], [2, 113.8, 17], [3, 111.5, 18.5]].map(([k, x, y]) => ({ ...at(k, x, y), w: 2.6 * T })),
+    seeds: [[21, 26], [27, 25], [47.6, 18.6], [48.4, 15.4], [63, 11], [69, 12], [74, 10], [98, 24], [102.5, 23]].map(([x, y]) => at(3, x, y)),
     start: px(5, 40),
     bells: [
       { ...px(84, 22), ab: ABIL.DOUBLE, size: 1 }, { ...px(148, 10), ab: ABIL.DASH, size: 1 },
@@ -62,17 +81,20 @@ const LV = (() => {
     harp: px(202, 28),
     echoes: [[54, 35, 3, 0], [59, 34, 3, 0], [131, 17, 3, 1], [135.5, 14, 3, 1], [131, 10.6, 3, 1], [292, 18, 2.5, 2], [296, 16, 2.5, 2]]
       .map(([x, y, w, c]) => ({ ...px(x, y), w: w * T, c })),
-    spikes: [[165, 30, 6], [28.6, 38, 1.6]].map(([x, y, w]) => ({ ...px(x, y), w: w * T })),
+    spikes: [[165, 30, 6], [28.6, 38, 1.6], [WX[1] + 59, 31, 2.6], [WX[2] + 93, 30, 3], [WX[3] + 90.5, 28, 1.2]].map(([x, y, w]) => ({ ...px(x, y), w: w * T })),
     // posizione dei Silenzi: funzione pura del tempo
     foes: [
       { ...px(121, 20), ax: 3.2 * T, ay: 0, w: .9 }, { ...px(174, 30), ax: 1.6 * T, ay: 0, w: 1.3 },
       { ...px(185.7, 26), ax: 0, ay: 1.6 * T, w: 1.6 }, { ...px(192.5, 25), ax: 0, ay: 1.8 * T, w: 1.4 },
       { ...px(254, 21), ax: 0, ay: 2 * T, w: 1.2 }, { ...px(365.2, 30), ax: 1.3 * T, ay: 0, w: 1.1 }, { ...px(427, 30), ax: 2.4 * T, ay: 0, w: 1 },
+      { ...at(1, 46.5, 27), ax: 0, ay: 1.2 * T, w: 1.2 }, { ...at(1, 100.5, 19), ax: 2 * T, ay: 0, w: .9 },
+      { ...at(2, 65.5, 13), ax: 0, ay: 1.6 * T, w: 1.2 }, { ...at(2, 90, 30), ax: 1.5 * T, ay: 0, w: 1 },
+      { ...at(3, 59, 12), ax: .1 * T, ay: 0, w: 1 }, { ...at(3, 66, 9), ax: 0, ay: 1.4 * T, w: 1.3 },
     ],
-    drafts: [[280.3, 18.5, 4.4, 36], [290, 3, 3.4, 13]].map(([x, y, w, h]) => ({ ...px(x, y), w: w * T, h: h * T })),
+    drafts: [[280.3, 18.5, 4.4, 36], [290, 3, 3.4, 13], [WX[2] + 44.5, 12, 3.5, 34], [WX[2] + 103.6, 13, 3.6, 36]].map(([x, y, w, h]) => ({ ...px(x, y), w: w * T, h: h * T })),
     fires: [336, 370, 385, 399.5, 423.5].map(x => px(x, 30)), pyre: px(435, 30), mam: px(349, 30),
     // anelli a cui l'Issohadore aggancia il laccio
-    hooks: [[93, 13], [112, 11.5], [212, 20.5], [219.5, 20.5], [236, 17], [248, 13], [256, 14.5], [392, 22.5]].map(([x, y]) => px(x, y)),
+    hooks: [[93, 13], [112, 11.5], [212, 20.5], [219.5, 20.5], [236, 17], [248, 13], [256, 14.5], [392, 22.5], [WX[1] + 43, 19], [WX[1] + 85.5, 13], [WX[2] + 60, 8.5], [WX[2] + 68, 8.5], [WX[3] + 20, 21], [WX[3] + 28, 21], [WX[3] + 66, 5.5], [WX[3] + 97, 17.5]].map(([x, y]) => px(x, y)),
     plate: { ...px(371.5, 30), w: 2 * T }, lever: px(380, 30), wind: { ...px(402, -4), w: 12 * T, h: 34 * T },
     tideFrom: { ...px(286, 20) }, tideTop: (9 + OY) * T,
   };
@@ -85,12 +107,12 @@ const K = {
   mam: { run: 232, acc: 2300, jump: 570, charge: 560, chargeT: 40, ring: 70 }, windMam: -80,
   bridge: 2.8, bridgeAhead: 11,            // durata in secondi, punti (da 14 unità) davanti ai piedi
 };
-// Ogni personaggio ha una mossa sua: Eco le pareti e il ponte, la jana l'aria, il cavallino la corsa,
+// Ogni personaggio ha una mossa sua: Eco le pareti e il ponte, la jana l'aria, il giovane Mamuthone la carica e i campanacci,
 // l'Issohadore il laccio (sa soha), che prende il posto della scia-ponte
 const HK = [
   { run: 340, gallop: 0, dashT: 19, dbl: 640, slide: 45, glide: 95, flutter: 0, bridge: 4.2, wind: -640 },
   { run: 315, gallop: 0, dashT: 19, dbl: 640, slide: 130, glide: 58, flutter: 40, bridge: 2.8, wind: -640 },
-  { run: 340, gallop: 100, dashT: 25, dbl: 600, slide: 130, glide: 95, flutter: 0, bridge: 2.8, wind: -760 },
+  { run: 325, gallop: 0, dashT: 25, dbl: 600, slide: 130, glide: 95, flutter: 0, bridge: 2.8, wind: -640 },
   { run: 340, gallop: 0, dashT: 19, dbl: 640, slide: 130, glide: 95, flutter: 0, bridge: 2.8, wind: -640 },
 ];
 const ROPE = { range: 8.6 * T, len: 4.4 * T, reel: 420, acc: 1000, pull: 16 * T, pullT: .95 };
@@ -103,7 +125,7 @@ function newState(cp = -1, harp = false) {
   return {
     t: 0, tick: 0, x: p.x, y: p.y, px: p.x, py: p.y, vx: 0, vy: 0, face: 1, ground: false, wall: 0,
     lastG: NEVER, lastP: NEVER, lastW: NEVER, wDir: 0, air: 1, dashOk: true, dash: 0, dashCd: 0, lock: 0, gliding: false,
-    pj: false, pd: false, inv: 0, dead: 0, hold: 0, kind: 0, gal: 0, fl: 0, hk: -1, rl: 0, pull: null, hp: 4, ab, bells: (1 << (cp + 1)) - 1, cp, sx: p.x, sy: p.y,
+    pj: false, pd: false, inv: 0, dead: 0, hold: 0, kind: 0, gal: 0, fl: 0, hk: -1, rl: 0, pull: null, w: 0, lf: LV.leaves.map(() => -9), sd: LV.seeds.map(() => -9), bn: false, hp: 4, ab, bells: (1 << (cp + 1)) - 1, cp, sx: p.x, sy: p.y,
     who: 0, duo: false, o: null, zone: false, fire: 0, brk: 0, gate: false, sw: false, ringCd: 0, rang: 0, ps: false, passive: false, onHead: false,
     ch: LV.chimes.map(() => 0), broke: cp >= 2 || harp, path: [], br: null, brT: 0, brOk: true, onBr: false, pb: false, foeDead: 0, tide: 0, win: false, ev: [], fast: false,
   };
@@ -117,6 +139,7 @@ function swapBody(S) {                     // scritto per esteso perché gira a 
   S.who ^= 1;
 }
 function newBody(x, y, face = 1) { return { x, y, px: x, py: y, vx: 0, vy: 0, face, ground: true, wall: 0, lastG: NEVER, lastP: NEVER, lastW: NEVER, wDir: 0, air: 1, dashOk: true, dash: 0, dashCd: 0, lock: 0, gliding: false, pj: false, pd: false, pb: false, onBr: false, onHead: false, sx: x, sy: y }; }
+function newWorld(k) { const S = newState(2), p = LV.worlds[k].cps[0]; S.w = k; S.ab = 15; S.bells = 0; S.x = S.px = S.sx = p.x; S.y = S.py = S.sy = p.y; return S; }
 function newZone() { const S = newState(2); S.zone = true; S.ab = 15; S.bells = 0; const p = LV.fires[0]; S.x = S.px = S.sx = p.x; S.y = S.py = S.sy = p.y; return S; }
 // x = centro del corpo, y = piedi
 function solidAt(S, i, j) {
@@ -161,13 +184,15 @@ function respawn(S) {
   if (S.zone && S.hp <= 0) {               // entrambi all'ultimo falò
     const p = LV.fires[S.fire]; S.hp = 4; S.foeDead = 0; S.sx = p.x; S.sy = p.y;
     if (S.duo) S.o = newBody(p.x + (S.who ? 40 : -40), p.y);
+  } else if (S.w && S.hp <= 0) {
+    const p = LV.worlds[S.w].cps[S.fire]; S.hp = 4; S.foeDead = 0; S.sx = p.x; S.sy = p.y;
   } else if (S.hp <= 0) {
     const p = S.cp < 0 ? LV.start : S.cp === 1 && (S.ab & ABIL.BRIDGE) ? LV.harp : LV.bells[S.cp];
     S.sx = p.x; S.sy = p.y; S.hp = 4; S.foeDead = 0; S.tide = 0;
   } else if (S.tide) S.tide = LV.tideFrom.y + 15 * T;
   S.x = S.px = S.sx; S.y = S.py = S.sy; S.vx = S.vy = 0; S.inv = 1; S.ch = S.ch.map(() => 0);
   S.lastP = S.lastG = S.lastW = NEVER; S.gliding = false;
-  S.hk = -1; S.pull = null; S.path = []; S.br = null; S.brT = 0; S.brOk = true; S.onBr = false;
+  S.lf = LV.leaves.map(() => -9); S.sd = LV.seeds.map(() => -9); S.bn = false; S.hk = -1; S.pull = null; S.path = []; S.br = null; S.brT = 0; S.brOk = true; S.onBr = false;
   emit(S, 'respawn');
 }
 
@@ -233,6 +258,10 @@ function body(S, I) {
   if (!eco && bp && !S.ringCd) {           // scuote i campanacci: il ponte di Eco si rinnova
     S.ringCd = M.ring; S.rang = S.t; if (S.brT > 0) S.brT = Q.bridge; emit(S, 'ring');
   }
+  if (eco && S.kind === 2 && bp && S.ground && !S.ringCd) {   // i campanacci scacciano i Silenzi e rinnovano ciò che è fatto di suono
+    S.ringCd = 60; if (S.brT > 0) S.brT = Q.bridge; if (S.ch.some(v => v > 0)) S.ch = S.ch.map(v => v > 0 ? K.chime : 0); emit(S, 'peal');
+    LV.foes.forEach((q, i) => { if (S.foeDead >> i & 1) return; const f = foePos(q, S.t); if (Math.hypot(f.x - S.x, f.y - S.y) < 5.5 * T) { S.foeDead |= 1 << i; emit(S, 'pop', f); } });
+  }
   if (eco && S.kind === 3) {
     if (bp && S.hk < 0) {
       const h = hookFor(S);
@@ -277,7 +306,8 @@ function body(S, I) {
       } else if (eco && (S.ab & ABIL.DOUBLE) && S.air > 0 && jp) { S.vy = -Q.dbl; S.air--; jumped = true; emit(S, 'djump'); }
       if (jumped) { S.lastP = S.lastG = S.lastW = NEVER; if (!j) S.vy *= K.cut; }
     }
-    if (!jumped && jr && S.vy < 0) S.vy *= K.cut;
+    if (S.vy >= 0 || jumped) S.bn = false;
+    if (!jumped && jr && S.vy < 0 && !S.bn) S.vy *= K.cut;
     let gr = S.vy > 0 ? K.fall : K.rise;
     if (j && Math.abs(S.vy) < 170) gr *= .5;
     S.vy = Math.min(S.vy + gr * DT, K.maxFall);
@@ -324,6 +354,9 @@ function body(S, I) {
   if (!S.ground && S.vy >= 0) for (const e of LV.echoes) {
     if (S.ch[e.c] > 0 && S.x + PW / 2 > e.x && S.x - PW / 2 < e.x + e.w && S.y <= e.y + .01 && ny >= e.y) { ny = e.y; S.ground = true; S.vy = 0; echo = true; }
   }
+  if (S.w && !S.ground && S.vy >= 0) for (let i = 0; i < LV.leaves.length; i++) {   // foglie: reggono poco, poi ricrescono
+    const e = LV.leaves[i], a = S.t - S.lf[i]; if (S.x + PW / 2 > e.x && S.x - PW / 2 < e.x + e.w && S.y <= e.y + .01 && ny >= e.y && !(a > .75 && a < 3)) { ny = e.y; S.ground = true; S.vy = 0; echo = true; if (a >= 3) { S.lf = S.lf.slice(); S.lf[i] = S.t; emit(S, 'leaf', i); } }
+  }
   const onBr = S.onBr; S.onBr = false;
   if (!S.ground && S.brT > 0 && S.vy >= 0) {
     const v = bridgeAt(S, S.x, S.y, S.y - (onBr ? 13 : .01), Math.max(ny, onBr ? S.y + 13 : ny));
@@ -339,7 +372,7 @@ function body(S, I) {
   if (!S.ground) for (const s of [1, -1]) if (hits(S, S.x + s * 3, S.y - 4) && hits(S, S.x + s * 3, S.y - 20)) S.wall = s;
   if (S.wall && !S.dash) { S.lastW = S.tick; S.wDir = S.wall; S.dashOk = true; if (eco) S.fl = Q.flutter; }
   if (eco && Q.gallop) {                   // il galoppo si prende correndo a terra e si conserva in salto
-    if (dir !== Math.sign(S.vx) || Math.abs(S.vx) < 250) S.gal = 0; else if (S.ground && S.gal < 80 && ++S.gal === 60) emit(S, 'gallop');
+    if (dir !== Math.sign(S.vx) || Math.abs(S.vx) < 250) S.gal = 0; else if (S.ground && S.gal < 80) S.gal++;
   }
 
   // ultimo appoggio sicuro
@@ -361,6 +394,13 @@ function world(S) {
       if (want !== S.gate && (want || clear)) { S.gate = want; emit(S, 'gate', want); }
       if (!S.win && S.t - S.rang < .1 && Math.abs(m.x - LV.pyre.x) < 5 * T && Math.abs(e.x - LV.pyre.x) < 5 * T) { S.win = true; S.hold = 99; S.vx = 0; emit(S, 'pyre'); }
     }
+  }
+  if (S.w) {
+    const w = LV.worlds[S.w];
+    for (let i = S.fire + 1; i < w.cps.length; i++) if (Math.abs(S.x - w.cps[i].x) < 40 && S.ground) { S.fire = i; S.hp = 4; emit(S, 'spring', i); }
+    LV.shrooms.forEach((m, i) => { if (Math.abs(S.x - m.x) < 34 && S.y > m.y - 26 && S.y < m.y + 4 && S.vy >= 0) { S.y = m.y - 26; S.vy = -1080; S.bn = true; S.ground = false; S.dash = 0; S.air = 1; S.dashOk = S.brOk = true; S.fl = HK[S.kind].flutter; S.lastG = S.lastP = NEVER; emit(S, 'bounce', i); } });
+    LV.seeds.forEach((m, i) => { if (S.t - S.sd[i] > 2.4 && Math.hypot(S.x - m.x, S.y - 17 - m.y) < 40) { S.sd = S.sd.slice(); S.sd[i] = S.t; S.air = 1; S.dashOk = S.brOk = true; S.dashCd = 0; S.fl = HK[S.kind].flutter; emit(S, 'seed', i); } });
+    if (!S.win && Math.abs(S.x - w.heart.x) < 40 && S.ground) { S.win = true; S.hold = 99; S.vx = 0; emit(S, 'heart'); }
   }
   // campanelle
   for (let i = 0; i < LV.chimes.length; i++) {
@@ -401,4 +441,4 @@ function world(S) {
   }
   if (S.tide) { S.tide = Math.max(LV.tideTop, S.tide - K.tide * DT); if (S.y > S.tide + 14) hurt(S, 'tide'); }
 }
-if (typeof module !== 'undefined') module.exports = { hookFor, pullFor, HK, newZone, swapBody, T, OY, LV, K, newState, step, hits, DT, ABIL };
+if (typeof module !== 'undefined') module.exports = { WX, newWorld, hookFor, pullFor, HK, newZone, swapBody, T, OY, LV, K, newState, step, hits, DT, ABIL };

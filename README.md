@@ -1,6 +1,6 @@
 # Rintocco
 
-Un platform d'atmosfera per browser, ispirato all'umore di *Ori and the Blind Forest* ma con un mondo suo: grandi campane mute da risvegliare e una notte d'inverno legata alle tradizioni della Sardegna.
+Un platform d'atmosfera per browser, ispirato all'umore di *Ori and the Blind Forest* ma con un mondo suo: grandi campane mute da risvegliare, boschi fatati con le domus de janas e una notte d'inverno legata alle tradizioni della Sardegna.
 
 JavaScript e Canvas 2D, senza librerie né build. Grafica, musica ed effetti sono generati dal codice; solo i caratteri tipografici arrivano da Google Fonts.
 
@@ -12,16 +12,26 @@ Apri `index.html` nel browser, oppure avvia un piccolo server nella cartella:
 python3 -m http.server 8000
 ```
 
+## Mondi
+
+| | |
+|---|---|
+| **Le grandi campane** | il primo viaggio, con quattro campane da risvegliare |
+| **Il bosco delle janas** | notte di lucciole; i funghi luminosi fanno rimbalzare |
+| **La sughereta d'oro** | mattino tra querce da sughero e cascate; le foglie reggono solo un attimo |
+| **Il lago della luna** | glicini sull'acqua; i semi di luna ridanno scatto e doppio salto |
+| **La notte dei fuochi** | inverno tra i nuraghi, in coppia con il grande Mamuthone |
+
 ## Personaggi
 
 | | Mossa |
 |---|---|
 | **Eco** | si aggrappa alle pareti, scia-ponte più duratura |
 | **Jana** | fluttua e plana a lungo, corre un po' più piano |
-| **Cavallino della Giara** | galoppo e scatto lungo, doppio salto più basso |
-| **Issohadore** | laccio: dondola agli anelli e tira a sé il Mamuthone; non ha la scia-ponte |
+| **Mamuthone** | carica più lunga; da terra i campanacci scacciano i Silenzi vicini; doppio salto più basso |
+| **Issohadore** | laccio: dondola agli anelli e tira a sé il grande Mamuthone; non ha la scia-ponte |
 
-Nella zona «La notte dei fuochi» il personaggio scelto fa coppia con il **Mamuthone**, che spezza i muri, resiste al vento e suona i campanacci.
+Nella zona «La notte dei fuochi» il personaggio scelto fa coppia con il **grande Mamuthone**, che spezza i muri, resiste al vento e suona i campanacci.
 
 ## Comandi
 
@@ -39,6 +49,7 @@ Funziona anche con gamepad e comandi a schermo su telefono.
 ## File
 
 - `sim.js`: livelli e fisica, senza accesso alla pagina (si può simulare in Node)
+- `forest.js`: paesaggi dei boschi fatati
 - `art.js`: disegno procedurale
 - `audio.js`: suoni e musica sintetizzati
 - `main.js`: ciclo di gioco, comandi, interfaccia
