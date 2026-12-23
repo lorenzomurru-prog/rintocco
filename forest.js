@@ -1,5 +1,5 @@
 'use strict';
-// Rintocco: i boschi fatati. I piani lontani sono dipinti una volta sola su tele fuori schermo, poi scorrono in parallasse.
+// Janas: i boschi fatati. I piani lontani sono dipinti una volta sola su tele fuori schermo, poi scorrono in parallasse.
 const FP = 2600, FH = 1300;                // periodo e altezza di un piano, in unità di gioco
 const H3 = a => a.map(hex);
 const WOODS = [null,
@@ -150,3 +150,19 @@ function drawHeart(c, k, h, dawn, t) {
   c.globalCompositeOperation = 'source-over'; c.fillStyle = '#fff'; c.beginPath(); c.moveTo(X, Y - 17 * p); c.quadraticCurveTo(X + 13 * p, Y, X, Y + 17 * p); c.quadraticCurveTo(X - 13 * p, Y, X, Y - 17 * p); c.fill();
 }
 const WTREES = [[1, 9, 32, 330, 1], [1, 20.5, 30, 190, -1], [1, 38, 25, 150, 1], [1, 62.5, 31, 250, -1], [1, 81, 20, 180, 1], [1, 103.5, 19, 200, -1], [2, 5, 34, 260, 1], [2, 14.5, 34, 210, -1], [2, 40.5, 27, 260, -1], [2, 54, 14, 150, 1], [2, 82.5, 14, 210, -1], [2, 100, 30, 300, -1], [3, 6, 30, 300, 1], [3, 38, 29, 250, -1], [3, 56, 14, 180, 1], [3, 83, 12, 200, -1]];
+// ---------- la fuga ----------
+function drawChase(c, X, cam, Vw, Vh, t, k) { // il muro di Silenzio: X = fronte, k = presenza (0..1)
+  if (X < cam.x - 260) return; const y0 = cam.y - 30, y1 = cam.y + Vh + 30; c.save(); c.globalAlpha = k;
+  const g = c.createLinearGradient(X - 40, 0, X + 230, 0); g.addColorStop(0, 'rgba(10,4,24,.85)'); g.addColorStop(1, 'rgba(10,4,24,0)'); c.fillStyle = g; c.fillRect(X - 40, y0, 270, y1 - y0);
+  for (let r = 0; r < 3; r++) {            // fronte ribollente, tre strati
+    c.fillStyle = ['rgba(92,30,104,.6)', 'rgba(44,14,70,.9)', '#0b0518'][r]; c.beginPath(); c.moveTo(cam.x - 60, y0); const o = 34 - r * 30;
+    for (let y = y0; y <= y1; y += 16) c.lineTo(X + o + Math.sin(y * .021 + t * (2.4 + r)) * 17 + Math.sin(y * .053 - t * (3.6 - r)) * 10, y); c.lineTo(cam.x - 60, y1); c.fill();
+  }
+  c.lineCap = 'round'; for (let i = 0; i < 16; i++) { // dita di fuliggine che cercano davanti
+    const y = y0 + ((i + .5) / 16 + .03 * Math.sin(t * .7 + i * 4)) * (y1 - y0), L = 46 + 66 * (.5 + .5 * Math.sin(t * 2.2 + i * 2.4)), b = Math.sin(t * 1.9 + i) * 30, w = 9 + hash(i, 2) * 8; c.fillStyle = '#0b0518'; c.beginPath(); c.moveTo(X - 80, y - w * 1.5); c.quadraticCurveTo(X + L * .5, y - w * .6 + b, X + L, y + b * 1.3); c.quadraticCurveTo(X + L * .5, y + w * .8 + b, X - 80, y + w * 1.5); c.fill();
+  }
+  for (let i = 0; i < 7; i++) {            // maschere mute che guardano avanti
+    const y = y0 + (i + .5 + .2 * Math.sin(t + i * 2)) / 7 * (y1 - y0), s = 1 + hash(i, 5) * .9, x = X - 44 - hash(i, 9) * 70 + Math.sin(t * 1.7 + i * 3) * 14; c.save(); c.translate(x, y); c.rotate(Math.sin(t * 1.3 + i) * .16); c.scale(s, s); drawGlow(c, 0, 0, 34, '#b0324e', .5 * k); c.globalAlpha = k; c.fillStyle = '#e9dcea'; c.beginPath(); c.ellipse(0, 0, 12, 15, 0, 0, TAU); c.fill(); c.fillStyle = '#12081f'; c.beginPath(); c.ellipse(-2, -3, 2.6, 4.6, .3, 0, TAU); c.ellipse(6, -3, 2.4, 4.6, -.3, 0, TAU); c.fill(); c.strokeStyle = '#b0324e'; c.lineWidth = 1.7; c.beginPath(); c.moveTo(-3, 7); c.lineTo(8, 7); for (const q of [-1, 2.5, 6]) { c.moveTo(q, 5); c.lineTo(q, 9); } c.stroke(); c.restore(); }
+  c.restore();
+}
+WTREES.push([1, 129, 30, 230, -1], [1, 141.5, 28, 190, 1], [1, 157, 24, 160, -1], [1, 171, 28, 240, 1]);

@@ -1,5 +1,5 @@
 'use strict';
-// Rintocco: ciclo di gioco, telecamera, effetti, comandi e interfaccia.
+// Janas: ciclo di gioco, telecamera, effetti, comandi e interfaccia.
 {
 const $ = i => document.getElementById(i), cv = $('game'), c = cv.getContext('2d', { alpha: false });
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -17,14 +17,14 @@ const valid = s => s && Number.isInteger(s.cp) && s.cp >= 0 && s.cp < 3 && Array
 function store() { if (demo) return; save = { cp: S.cp, harp: !!(S.ab & 8), got: [...got], playT, falls }; try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { } }
 let demo = false;
 function begin(from) {
-  last = from; demo = !!from?.demo; S = from?.world ? newWorld(from.world) : from?.zone ? newZone() : newState(from ? from.cp : -1, !!from?.harp); S.kind = heroKind; setLand(S.w); springK.fill(0); shSq.fill(0); springK[0] = 1; nTot = S.w ? LV.notes.filter(n => n.x > WX[S.w] * T && n.x < WX[S.w + 1] * T).length : LV.nMain; dawn = ringK = 0; fireK.fill(0);
+  last = from; demo = !!from?.demo; S = from?.world ? newWorld(from.world) : from?.zone ? newZone() : newState(from ? from.cp : -1, !!from?.harp); S.kind = heroKind; setLand(S.w); springK.fill(0); shSq.fill(0); springK[0] = 1; nTot = S.w ? LV.notes.filter(n => n.x > WX[S.w] * T && n.x < WX[S.w + 1] * T).length : LV.nMain; dawn = ringK = 0; escX = escK = 0; fireK.fill(0);
   if (demo && !S.zone && !S.w) { S.broke = true; S.x = S.px = S.sx = 197 * T; S.y = S.py = S.sy = LV.harp.y; } got.fill(0); if (from) from.got.forEach((v, i) => { if (i < got.length) got[i] = v ? 1 : 0; });
   nGot = got.reduce((a, b) => a + b, 0); playT = from?.playT || 0; falls = from?.falls || 0; sinceHeal = 0;
   lit = LV.bells.map((_, i) => S.bells >> i & 1); parts = []; waves = []; trail = []; earInit = false; for (const f of flowers) { f.o = 0; f.on = false; }
   cam.fx = S.x; cam.fy = S.y; snap = true; stage = S.cp + 1; mode = 'play'; stop = 0; trauma = 0; Snd.layer(S.zone ? 0 : S.w ? 1 : S.cp + 1); show(null); hud(); cv.focus();
   if (!from) { say('Il mondo ha perso la voce.', `${INTRO[heroKind]} ${MOVE[heroKind]}`, 8); }
 }
-let snap = true, strum = -1, nTot = 0; const springK = [1, 0, 0], shSq = LV.shrooms.map(() => 0);
+let snap = true, strum = -1, nTot = 0, escX = 0, escK = 0, beatT = 0; const springK = [1, 0, 0, 0], shSq = LV.shrooms.map(() => 0);
 
 // ---------- interfaccia ----------
 const NAMES = ['Eco', 'Jana', 'Mamuthone', 'Issohadore'], ART = ['Eco', 'la jana', 'il giovane Mamuthone', 'l’Issohadore'], INTRO = ['Sei Eco, l’ultimo suono rimasto.', 'Sei una jana, piccola fata delle grotte.', 'Sei un giovane Mamuthone.', 'Sei l’Issohadore, che guida i Mamuthones con la fune.'];
@@ -46,25 +46,38 @@ let sayT; function say(a, b, s = 5) { if (mode === 'title') return; $('say').inn
 function pause(p) { if (p && mode === 'play') { mode = 'pause'; $('say').classList.remove('on'); Snd.pause(true); $('toCp').textContent = S.zone ? 'Torna all’ultimo falò' : S.w ? 'Torna all’ultima domus' : 'Torna all’ultima campana'; show('pause'); clearInput(); } else if (!p && mode === 'pause') { mode = 'play'; Snd.pause(false); show(null); cv.focus(); } }
 const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 $('go').onclick = () => { Snd.start(); worlds(); };
-// ---------- scelta del mondo ----------
+// ---------- la mappa ----------
 const done = { get v() { try { return +localStorage.getItem('rintocco-mondi') || 0; } catch { return 0; } }, add(b) { try { localStorage.setItem('rintocco-mondi', this.v | 1 << b); } catch { } } };
-const CARDS = [
-  ['Le grandi campane', 'Il primo viaggio: quattro campane da risvegliare.', 0, () => begin(null)],
-  ['Il bosco delle janas', 'Notte di lucciole. I funghi ti fanno rimbalzare.', 1, () => wood(1)],
-  ['La sughereta d’oro', 'Mattino, cascate e foglie che reggono solo un attimo.', 2, () => wood(2)],
-  ['Il lago della luna', 'Glicini sull’acqua. I semi di luna ridanno scatto e salto.', 3, () => wood(3)],
-  ['La notte dei fuochi', 'Inverno tra i nuraghi, in coppia con il grande Mamuthone.', 4, () => { begin({ zone: true, demo: true, got: [] }); say('La notte dei fuochi', 'I Mamuthones sono diventati pietra e l’inverno non finisce. Cerca il primo.', 6); }],
-];
 const HINT = [, 'Salta sui funghi luminosi: ti lanciano in alto. In fondo c’è il cuore del bosco.', 'Le foglie cedono dopo un attimo. Nelle correnti tieni premuto Salto per salire.', 'Tocca i semi di luna in aria: ridanno scatto e doppio salto.'];
-const wood = k => { begin({ world: k, demo: true, got: [] }); say(WOODS[k].name, HINT[k], 7); };
-CARDS.forEach(([n, d, b, go]) => { const e = document.createElement('button'); e.innerHTML = '<canvas width="480" height="270" aria-hidden="true"></canvas><b></b><span></span><i></i>'; e.children[1].textContent = n; e.children[2].textContent = d; e.onclick = () => { Snd.start(); go(); }; $('cards').append(e); });
-let painted = 0;
-function worlds() {                        // le miniature si dipingono una alla volta, la prima volta che si apre la pagina
-  mode = 'title'; show('worlds'); $('worlds').scrollTop = 0; [...$('cards').children].forEach((e, i) => { e.children[3].textContent = done.v >> CARDS[i][2] & 1 ? 'Completato' : ''; }); $('cards').children[0].focus({ preventScroll: true });
-  const next = () => { if (painted >= CARDS.length) return; const i = painted++, v = $('cards').children[i].firstChild, q = v.getContext('2d'), h = 690, w = h * 16 / 9; q.scale(v.height / h, v.height / h); if (i > 0 && i < 4) { drawForest(q, w, h, { x: WX[i] * T + 900, y: 800 }, i, .15, 3, .3); for (const id of [...woodCache.keys()]) if (id.endsWith('_0.3')) woodCache.delete(id); } else drawSky(q, w, h, { x: 1500, y: 1500 }, i ? palZone(.12) : palAt(1.6), i ? 2.7 : 1.6, 3, i > 0); setTimeout(next, 30); };
-  setTimeout(next, 60);
+function play(i) {
+  Snd.start(); if (!i) return begin(save); if (i === 4) { begin({ zone: true, demo: true, got: [] }); say(TALE[4].n, 'I Mamuthones sono diventati pietra e l’inverno non finisce. Cerca il primo.', 6); }
+  else { begin({ world: i, demo: true, got: [] }); say(TALE[i].n, HINT[i], 7); }
 }
-$('back').onclick = () => title(); $('more').onclick = () => { $('home2').onclick(); worlds(); };
+// ogni mondo finito accende la sua zona e apre la successiva; «Apri tutti» toglie i lucchetti
+const free = { get v() { try { return localStorage.getItem('rintocco-aperti') === '1'; } catch { return false; } }, set v(b) { try { localStorage.setItem('rintocco-aperti', b ? '1' : '0'); } catch { } } };
+let allOpen = free.v, sel = 0, fresh = -1; const litM = TALE.map(() => 0), isDone = i => done.v >> i & 1, isOpen = i => allOpen || !i || isDone(i) || isDone(i - 1), thumbs = [];
+const mapC = $('map').getContext('2d');
+TALE.forEach((T, i) => { const e = document.createElement('button'), [x, y] = geo(...T.at); e.style.left = x / MAPW * 100 + '%'; e.style.top = y / MAPH * 100 + '%'; e.innerHTML = '<span></span>'; e.firstChild.textContent = T.n; e.onclick = () => choose(i); $('nodes').append(e); });
+function thumb(i) {                        // la veduta si dipinge la prima volta che si sceglie la tappa
+  if (!thumbs[i]) { const v = thumbs[i] = mkCanvas(640, 360), q = v.getContext('2d'), h = 690, w = h * 16 / 9; q.scale(360 / h, 360 / h); if (i > 0 && i < 4) { drawForest(q, w, h, { x: WX[i] * T + 900, y: 800 }, i, .15, 3, .36); for (const id of [...woodCache.keys()]) if (id.endsWith('_0.36')) woodCache.delete(id); } else drawSky(q, w, h, { x: 1500, y: 1500 }, i ? palZone(.12) : palAt(1.6), i ? 2.7 : 1.6, 3, i > 0); }
+  $('view').getContext('2d').drawImage(thumbs[i], 0, 0);
+}
+function choose(i) {
+  sel = i; const Q = TALE[i], d = isDone(i), o = isOpen(i); [...$('nodes').children].forEach((e, n) => { e.setAttribute('aria-pressed', n === i); e.setAttribute('aria-label', `${TALE[n].n}${isDone(n) ? ', completato' : isOpen(n) ? '' : ', ancora chiuso'}`); e.classList.toggle('shut', !isOpen(n)); });
+  $('wName').textContent = Q.n; $('wPlace').textContent = Q.place + (d ? ', zona riaccesa' : ''); $('wTale').textContent = !o ? `Il filo di luce non arriva ancora qui. Prima completa «${TALE[i - 1].n}».` : d ? Q.post : Q.pre; $('wHow').textContent = o ? Q.how : ''; const cont = !i && !!save;
+  $('play').disabled = !o; $('play').textContent = !o ? 'Ancora chiuso' : cont ? 'Continua' : d ? 'Gioca ancora' : 'Parti'; $('fresh').hidden = !cont; setTimeout(() => { if (sel === i && !$('worlds').hidden) thumb(i); }, 30);
+}
+function worlds(from = -1) {               // from = mondo appena completato: la sua zona si accende sotto gli occhi
+  mode = 'title'; show('worlds'); $('worlds').scrollTop = 0; fresh = from; TALE.forEach((_, i) => { litM[i] = isDone(i) && i !== from ? 1 : 0; }); if (from >= 0) Snd.play('spring', 0);
+  const nx = TALE.findIndex((_, i) => !isDone(i) && isOpen(i)); $('worldsT').textContent = nx < 0 ? 'L’isola ha ritrovato la voce' : 'Il filo di luce'; choose(from >= 0 ? from : nx < 0 ? 4 : nx); $('openAll').hidden = allOpen || TALE.every((_, i) => isOpen(i)); $('next').hidden = from < 0 || nx < 0; $('next').classList.toggle('main', !$('next').hidden); $('play').classList.toggle('main', $('next').hidden); $('next').onclick = () => { choose(nx); $('next').hidden = true; $('play').classList.add('main'); $('play').focus({ preventScroll: true }); };
+  $($('next').hidden ? 'play' : 'next').focus({ preventScroll: true }); requestAnimationFrame(mapLoop);
+}
+let mapT = 0; function mapFrame(dt) { mapT += dt; TALE.forEach((_, i) => { if (isDone(i)) litM[i] = Math.min(1, litM[i] + dt / 2.6); }); drawMap(mapC, $('map').width, $('map').height, litM, sel, TALE.map((_, i) => isOpen(i)), reduce ? 0 : mapT); }
+let mapP = 0; function mapLoop(ts) { if ($('worlds').hidden) return; mapFrame(Math.min(.05, Math.max(0, (ts - mapP) / 1000))); mapP = ts; requestAnimationFrame(mapLoop); }
+$('play').onclick = () => play(sel); $('fresh').onclick = () => { Snd.start(); begin(null); };
+$('openAll').onclick = () => { allOpen = free.v = true; $('openAll').hidden = true; choose(sel); };
+$('back').onclick = () => title(); $('more').onclick = () => { const i = S.w || (S.zone ? 4 : 0), w = S.win; $('home2').onclick(); worlds(w ? i : -1); };
+$('toMap').onclick = () => { $('home').onclick(); worlds(); };
 $('cont').onclick = () => { Snd.start(); begin(save); };
 $('demo').onclick = () => { Snd.start(); begin({ cp: 1, demo: true, got: [] }); heroKind === 3 ? say('Il laccio', LAZO(), 8) : say('Suona l’arpa', 'Raggiungila per sbloccare la scia-ponte.', 4); };
 $('resume').onclick = () => pause(false); $('pbtn').onclick = () => pause(true);
@@ -120,8 +133,9 @@ function events() {
     if (n === 'bounce') { shSq[a] = 1; const m = LV.shrooms[a], q = S.w === 1 ? ['#ff8fb4', '#ffe0b8', '#fff'] : ['#c9a8ff', '#ffd6ef', '#fff']; now2().sqv = -11; burst(m.x, m.y - 34, 22, 300, q); wave(m.x, m.y - 30, 150, .5, q[0], 6); }
     if (n === 'seed') { const m = LV.seeds[a]; burst(m.x, m.y, 20, 260, ['#ffd6ef', '#fff', '#ffd36e']); wave(m.x, m.y, 110, .45, '#ffd6ef', 5); }
     if (n === 'leaf') burst(LV.leaves[a].x + 52, LV.leaves[a].y + 8, 7, 90, S.w === 3 ? '#ffc1de' : '#f2d36b');
-    if (n === 'spring') { const q = LV.worlds[S.w].cps[a]; wave(q.x + 46, q.y - 20, 420, 1, '#ffd38a', 7); burst(q.x + 46, q.y - 20, 30, 260, ['#ffd38a', '#fff3c4']); hud(); Snd.layer(a + 1); say('La domus si accende', 'Se cadi, riparti da qui.', 3); }
-    if (n === 'heart') { const q = LV.worlds[S.w].heart, C = WOODS[S.w].mote; trauma = .7; flash = -1; done.add(S.w); Snd.layer(3); for (let i = 0; i < 5; i++) setTimeout(() => wave(q.x + 80, q.y - 170, 2200, 2.4, C[i % 3], 11), i * 380); burst(q.x + 80, q.y - 170, 90, 620, C); say('Il cuore del bosco batte di nuovo', '', 6); setTimeout(() => { if (S.win && S.w) { mode = 'end'; $('endT').textContent = 'Il bosco si è risvegliato'; $('stats').textContent = `${WOODS[S.w].name}. Tempo ${fmt(playT)}. Note raccolte: ${nGot} su ${nTot}. Cadute: ${falls}.`; show('end'); } }, 8000); }
+    if (n === 'spring') { const q = LV.worlds[S.w].cps[a]; wave(q.x + 46, q.y - 20, 420, 1, '#ffd38a', 7); burst(q.x + 46, q.y - 20, 30, 260, ['#ffd38a', '#fff3c4']); hud(); Snd.layer(a + 1); LV.worlds[S.w].chase && a === 3 ? say('Il bosco trattiene il fiato', 'Qualcosa ti ha sentito. Appena si muove, corri a destra.', 5) : say('La domus si accende', 'Se cadi, riparti da qui.', 3); }
+    if (n === 'chase') { trauma = .9; beatT = 0; Snd.layer(3); say('Il Silenzio ti insegue!', 'Corri verso il cuore del bosco.', 3); }
+    if (n === 'heart') { const q = LV.worlds[S.w].heart, C = WOODS[S.w].mote; trauma = .7; flash = -1; done.add(S.w); Snd.layer(3); for (let i = 0; i < 5; i++) setTimeout(() => wave(q.x + 80, q.y - 170, 2200, 2.4, C[i % 3], 11), i * 380); burst(q.x + 80, q.y - 170, 90, 620, C); say('Il cuore del bosco batte di nuovo', '', 6); setTimeout(() => { if (S.win && S.w) { mode = 'end'; $('endT').textContent = 'Il bosco si è risvegliato'; $('stats').textContent = `${WOODS[S.w].name}. Tempo ${fmt(playT)}. Note raccolte: ${nGot} su ${nTot}. Cadute: ${falls}.`; $('epi').textContent = TALE[S.w || (S.zone ? 4 : 0)].post; show('end'); } }, 8000); }
     if (n === 'hook') { const h = LV.hooks[a]; wave(h.x, h.y, 70, .35, '#ffe2a0', 4); burst(h.x, h.y, 7, 120, ['#ffe2a0', '#fff']); A.sqv = -5; }
     if (n === 'unhook') wave(x, y - 16, 50, .3, '#ffe2a0', 3);
     if (n === 'pull') { wave(S.o.x, S.o.y - 30, 90, .4, '#ffe2a0', 5); trauma = Math.max(trauma, .2); }
@@ -133,19 +147,19 @@ function events() {
     if (n === 'lever') { wave(LV.lever.x, LV.lever.y - 70, 300, .8, '#ffe2a0', 6); say('Il cancello resta aperto', 'Ora può passare anche lui.', 4); }
     if (n === 'gate') trauma = Math.max(trauma, .3);
     if (n === 'camp') { burst(LV.fires[a].x, LV.fires[a].y - 20, 24, 260, ['#ff9a4a', '#ffe2a0']); hud(); Snd.layer(Math.min(3, a)); const h = [, ['La piastra di pietra', `Serve peso. Lascia lì il Mamuthone e passa con ${ART[heroKind]}.`], S.kind === 3 ? ['Troppo largo per lui', 'Attraversa con l’Issohadore dondolando all’anello. Poi, dall’altra parte, lancia il laccio al Mamuthone.'] : ['Troppo largo per lui', 'Usa chi sa planare e tendi la scia. Poi cambia: i campanacci del Mamuthone la rinnovano.'], ['Il maestrale', `Il vento respinge ${ART[heroKind]}. Sali sulle spalle del Mamuthone.`], ['La grande pira', 'Portali entrambi al centro, poi suona i campanacci.']][a]; if (h) say(...h, 7); }
-    if (n === 'pyre') { done.add(4); trauma = 1; flash = -1; ringK = 1; for (let i = 0; i < 5; i++) setTimeout(() => wave(LV.pyre.x, LV.pyre.y - 60, 2000, 2.2, i % 2 ? '#ffe2a0' : '#ff8a3c', 11), i * 380); burst(LV.pyre.x, LV.pyre.y - 40, 90, 620, ['#ff8a3c', '#ffe2a0', '#ff5a24']); Snd.layer(3); setTimeout(() => { if (S.win && S.zone) { mode = 'end'; $('stats').textContent = `Tempo ${fmt(playT)}. Cadute: ${falls}.`; $('endT').textContent = 'I Mamuthones danzano di nuovo'; show('end'); } }, 7500); }
+    if (n === 'pyre') { done.add(4); trauma = 1; flash = -1; ringK = 1; for (let i = 0; i < 5; i++) setTimeout(() => wave(LV.pyre.x, LV.pyre.y - 60, 2000, 2.2, i % 2 ? '#ffe2a0' : '#ff8a3c', 11), i * 380); burst(LV.pyre.x, LV.pyre.y - 40, 90, 620, ['#ff8a3c', '#ffe2a0', '#ff5a24']); Snd.layer(3); setTimeout(() => { if (S.win && S.zone) { mode = 'end'; $('stats').textContent = `Tempo ${fmt(playT)}. Cadute: ${falls}.`; $('endT').textContent = 'I Mamuthones danzano di nuovo'; $('epi').textContent = TALE[4].post; show('end'); } }, 7500); }
     if (n === 'bridge') { A.sqv = 8; strum = -1; wave(x, y, 150, .5, '#7fe9d8', 6); burst(x, y, 16, 210, ['#7fe9d8', '#ffe2a0', '#fff']); }
     if (n === 'harp') { store(); wave(x, y - 80, 900, 1.8, '#7fe9d8', 8); burst(x, y - 80, 44, 380, ['#7fe9d8', '#ffe2a0', '#fff']); flash = -.6; hud(); setTimeout(() => S.kind === 3 ? say('Il laccio', LAZO(), 8) : say('La scia-ponte', touch ? 'In aria tocca Scia: il percorso appena fatto diventa solido. Si ricarica quando tocchi terra.' : 'In aria premi ↓ o S: il percorso appena fatto diventa solido. Si ricarica quando tocchi terra.', 8), 700); }
     if (n === 'chime') { wave(x, y - 60, 620, 1.1, '#9ff0e2', 5); burst(LV.chimes[a].x, LV.chimes[a].y - 84, 14, 170, ['#9ff0e2', '#fff']); chSw[a] = 1; if (a === 0 && !S.told) { S.told = 1; say('Una campanella!', 'Il suo suono rende solide le piattaforme d’eco, ma solo per pochi secondi.', 6); } }
     if (n === 'pop') { burst(a.x, a.y - 24, 26, 330, ['#ffd38a', '#ff8a5c', '#fff']); wave(a.x, a.y - 24, 130, .4, '#ffd38a', 6); stop = .06; trauma = Math.max(trauma, .4); }
     if (n === 'break') { for (let i = 0; i < 34; i++) P(177.5 * T, (22 + OY + Math.random() * 8) * T, 60 + Math.random() * 420, -240 + Math.random() * 300, .7 + Math.random() * .6, 4 + Math.random() * 9, i % 3 ? '#3a2350' : '#ff9ac0', { g: 900, sq: 1 }); stop = .09; trauma = .7; }
     if (n === 'hurt') { burst(x, y - 20, 18, 240, ['#ff5d6c', '#ffd9c0']); trauma = Math.max(trauma, .5); stop = Math.max(stop, .06); flash = .5; if (a !== 'foe' || S.hp <= 0) falls++; hud(); }
-    if (n === 'respawn') { wave(x, y - 20, 90, .5, '#ffe6c0', 4); earInit = false; hud(); if (Math.hypot(S.x - cam.fx, S.y - cam.fy) > 900) snap = true; }
+    if (n === 'respawn') { if (S.w) Snd.layer(Math.min(3, S.fire + 1)); wave(x, y - 20, 90, .5, '#ffe6c0', 4); earInit = false; hud(); if (Math.hypot(S.x - cam.fx, S.y - cam.fy) > 900) snap = true; }
     if (n === 'tide') { trauma = .8; say('Il Silenzio sale!', 'Raggiungi la Grande Campana prima che ti inghiotta.', 4); }
     if (n === 'bell') {
       const b = LV.bells[a], big = a === 3; swing[a].v = big ? 1.1 : 2.6; trauma = big ? 1 : .6; flash = -1; for (let i = 0; i < 4; i++) setTimeout(() => wave(b.x, b.y - 150 * b.size, big ? 2600 : 1500, 2.4, i % 2 ? '#ffd38a' : '#fff4dc', big ? 14 : 9), i * 330);
       burst(b.x, b.y - 140 * b.size, 60, 520, ['#ffd38a', '#ff9a5c', '#fff4dc']); Snd.layer(a + 1); hud();
-      if (big) { done.add(0); if (!demo) { try { localStorage.removeItem(KEY); } catch { } save = null; } setTimeout(() => { if (S.win) { mode = 'end'; $('endT').textContent = 'Il mondo ha ritrovato la voce'; $('stats').textContent = `Tempo ${fmt(playT)}. Note raccolte: ${nGot} su ${nTot}. Cadute: ${falls}.`; show('end'); } }, 6500); }
+      if (big) { done.add(0); if (!demo) { try { localStorage.removeItem(KEY); } catch { } save = null; } setTimeout(() => { if (S.win) { mode = 'end'; $('endT').textContent = 'Il mondo ha ritrovato la voce'; $('stats').textContent = `Tempo ${fmt(playT)}. Note raccolte: ${nGot} su ${nTot}. Cadute: ${falls}.`; $('epi').textContent = TALE[S.w || (S.zone ? 4 : 0)].post; show('end'); } }, 6500); }
       else { store(); setTimeout(() => say(...TEXT[a], 7), 900); }
     }
   }
@@ -158,9 +172,9 @@ function collect() {
 
 // ---------- telecamera ----------
 function camera(dt, x, y) {
-  const e = r => 1 - Math.exp(-r * dt); cam.look += ((S.vx / K.run) * 95 + S.face * 30 - cam.look) * e(2.2); cam.fx += (x - cam.fx) * e(9);
+  const e = r => 1 - Math.exp(-r * dt); cam.look += ((S.vx / K.run) * 95 + S.face * 30 + (S.esc ? 40 : 0) - cam.look) * e(2.2); cam.fx += (x - cam.fx) * e(9);
   if (S.ground || S.gliding || S.wall) cam.fy += (y - cam.fy) * e(5); const dz = 105; if (y < cam.fy - dz) cam.fy += (y + dz - cam.fy) * e(9); if (y > cam.fy + 40) cam.fy += (y - 40 - cam.fy) * e(14);
-  cam.zoom += ((S.win ? .8 : S.hold > 0 ? 1.1 : 1) - cam.zoom) * e(S.win ? 1 : 2.4); if (snap) { cam.fx = x; cam.fy = y; cam.look = 0; }
+  cam.zoom += ((S.win ? .8 : S.hold > 0 ? 1.1 : S.esc ? .92 : 1) - cam.zoom) * e(S.win ? 1 : 2.4); if (snap) { cam.fx = x; cam.fy = y; cam.look = 0; }
   const w = W / cam.zoom, h = H / cam.zoom; cam.w = w; cam.h = h; cam.x = clamp(cam.fx + cam.look - w * .46, S.w ? WX[S.w] * T + 40 : S.zone ? ZX : 0, (S.w ? WX[S.w + 1] - 1 : S.zone ? 450 : 322) * T - w); cam.y = Math.min(cam.fy - h * (S.win ? .72 : .6), SEA + 130 - h); snap = false;
   if (mode === 'title') { cam.x = clamp(LV.bells[3].x - w * (W > H ? .7 : .5), 0, 322 * T - w * .82); cam.y = LV.bells[3].y - h * (W > H ? .84 : .62); }
   trauma = Math.max(0, trauma - dt * 1.3); if (opt.shake) { const k = trauma * trauma; cam.x += Math.sin(now * 51) * 11 * k; cam.y += Math.sin(now * 69) * 8 * k; }
@@ -228,6 +242,12 @@ function frameDraw(dt, k) {
   // particelle e onde sonore
   c.globalCompositeOperation = 'lighter'; parts = parts.filter(p => (p.life -= dt) > 0); for (const p of parts) { const d = Math.exp(-p.drag * dt); p.vx *= d; p.vy = p.vy * d + p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; const a = p.life / p.max; if (p.sq) { c.globalCompositeOperation = 'source-over'; c.globalAlpha = a; c.fillStyle = p.col; c.save(); c.translate(p.x, p.y); c.rotate(p.life * 9); c.fillRect(-p.r / 2, -p.r / 2, p.r, p.r * .7); c.restore(); c.globalCompositeOperation = 'lighter'; } else drawGlow(c, p.x, p.y, p.r * (p.soft ? 2.4 - a : 1.7), p.col, a * (p.a || 1)); }
   waves = waves.filter(w => (w.t += dt) < w.dur); for (const w of waves) { const u = w.t / w.dur, e = 1 - (1 - u) ** 2.4; w.r = w.R * e; c.globalAlpha = (1 - u) ** 1.5 * .8; c.strokeStyle = w.col; c.lineWidth = w.w * (1 - u) + 1; c.beginPath(); c.arc(w.x, w.y, w.r, 0, TAU); c.stroke(); c.globalAlpha *= .25; c.lineWidth *= 5; c.beginPath(); c.arc(w.x, w.y, w.r * .96, 0, TAU); c.stroke(); } c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+  // la fuga: battito sempre più fitto; al risveglio del cuore il buio si ritira
+  if (Wd) {
+    if (S.esc) { escX = S.esc; escK = Math.min(1, escK + dt * 2.5); const near = clamp(1 - (S.x - S.esc) / 520, 0, 1); if ((beatT -= dt) <= 0 && dt) { beatT = .62 - near * .3; Snd.play('heartbeat', near); trauma = Math.max(trauma, .16 + near * .22); } }
+    else if (escK > 0) { escX -= dt * 1500; escK = Math.max(0, escK - dt * (S.win ? .5 : 3)); }
+    if (escK > 0) drawChase(c, escX, cam, Vw, Vh, t, Math.min(1, escK * 2.5));
+  }
   // la marea
   if (S.tide) { c.save(); for (let r = 0; r < 3; r++) { c.fillStyle = ['rgba(60,24,86,.55)', 'rgba(32,12,56,.8)', '#0c0619'][r]; c.beginPath(); c.moveTo(cam.x, cam.y + Vh + 20); for (let a = cam.x - 20; a <= cam.x + Vw + 20; a += 18) c.lineTo(a, S.tide - 34 + r * 20 + Math.sin(a * .02 + t * (2 + r)) * 9 + Math.sin(a * .051 - t * 3 + r) * 6); c.lineTo(cam.x + Vw + 20, cam.y + Vh + 20); c.fill(); } for (let i = 0; i < 9; i++) { const X = 275 * T + i * 150 + Math.sin(t + i) * 30, Y = S.tide + 34 + Math.sin(t * 1.4 + i * 2) * 14; c.fillStyle = '#d9cbe2'; c.globalAlpha = .8; c.beginPath(); c.ellipse(X, Y, 10, 13, Math.sin(t + i) * .3, 0, TAU); c.fill(); c.fillStyle = '#0c0619'; c.beginPath(); c.ellipse(X - 4, Y - 2, 2, 4, 0, 0, TAU); c.ellipse(X + 4, Y - 2, 2, 4, 0, 0, TAU); c.fill(); } c.restore(); }
   c.setTransform(z, 0, 0, z, 0, 0); drawSea(c, Vw, Vh, cam, Pl, t);
@@ -289,5 +309,12 @@ function loop(ms) {
 }
 const boot = d => { save = valid(d?.save) || valid(read()); let h = 0; try { h = +localStorage.getItem('rintocco-hero') || 0; } catch { } pick(NAMES[h] ? h : 0); title(); };
 const hot = window.claude?.hot; hot?.snapshot?.(() => ({ save })); if (hot?.ready) hot.ready(boot); else boot(hot?.data ?? {});
+// ---------- app sul telefono: si installa dal sito e funziona senza rete ----------
+const site = /(^|\.)github\.io$|^localhost$/.test(location.hostname), app = matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches || navigator.standalone === true;
+if (site && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
+let ask = null; const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); ask = e; $('install').hidden = false; }); addEventListener('appinstalled', () => { ask = null; $('install').hidden = $('iosHow').hidden = true; });
+$('install').hidden = !(site && ios && !app);
+$('install').onclick = async () => { if (ask) { ask.prompt(); const c = await ask.userChoice; ask = null; if (c.outcome === 'accepted') $('install').hidden = true; } else $('iosHow').hidden = !$('iosHow').hidden; };
 resize(); requestAnimationFrame(loop);
 }

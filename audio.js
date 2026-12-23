@@ -1,5 +1,5 @@
 'use strict';
-// Rintocco: suono sintetizzato con WebAudio. La musica cresce a ogni campana risvegliata.
+// Janas: suono sintetizzato con WebAudio. La musica cresce a ogni campana risvegliata.
 const Snd = (() => {
   let ac, master, mus, sfx, rev, wind, layer = 0, timer, beat = 0, next = 0; const vol = { mus: .7, sfx: .8 };
   const SC = [0, 3, 5, 7, 10], f = n => 146.83 * 2 ** ((SC[((n % 5) + 5) % 5] + 12 * Math.floor(n / 5)) / 12);
@@ -55,7 +55,7 @@ const Snd = (() => {
         peal: () => { for (let i = 0; i < 8; i++) bell(230 + Math.random() * 300, .09, .5 + Math.random() * .3, sfx, ac.currentTime + Math.random() * .07); tone('sine', 110, 60, .22, .3); }, swap: () => { bell(f(5), .08, .7); bell(f(10), .08, .9, sfx, ac.currentTime + .07); }, charge: () => { tone('sawtooth', 70, 120, .3, .16); hiss(200, 500, .35, .25); }, smash: () => { hiss(1500, 120, .7, .7, .5); tone('sine', 130, 34, .55, .5); },
         wake: () => { tone('sine', 60, 36, 1.6, .5); for (let i = 0; i < 14; i++) bell(150 + Math.random() * 260, .09, 1.1, sfx, ac.currentTime + .3 + i * .06); }, lever: () => [5, 8, 10].forEach((k, i) => bell(f(k), .13, 1.8, sfx, ac.currentTime + i * .08)), gate: () => { hiss(220, 110, .6, .5, .7); tone('triangle', 90, 60, .5, .2); }, camp: () => { hiss(300, 1400, .7, .3); bell(f(5), .12, 2); bell(f(7), .1, 2, sfx, ac.currentTime + .1); },
         pyre: () => { hiss(140, 1600, 2.2, .6, .5); [0, 3, 5, 8, 10].forEach((k, i) => bell(f(k), .18, 5, sfx, ac.currentTime + i * .22)); tone('sine', 70, 40, 1.4, .5); },
-        pop: () => { hiss(2400, 300, .3, .3); bell(f(7) * r, .12, 1); }, break: () => { hiss(1800, 140, .6, .6, .5); tone('sine', 160, 38, .5, .4); }, hurt: () => { tone('triangle', 240, 70, .35, .3); hiss(500, 120, .3, .22); }, respawn: () => bell(f(5), .07, 1), tide: () => { tone('sawtooth', 52, 36, 2.6, .28); hiss(120, 60, 2.4, .5, .6); }, step: () => hiss(260 * r, 170, .05, .045),
+        pop: () => { hiss(2400, 300, .3, .3); bell(f(7) * r, .12, 1); }, break: () => { hiss(1800, 140, .6, .6, .5); tone('sine', 160, 38, .5, .4); }, hurt: () => { tone('triangle', 240, 70, .35, .3); hiss(500, 120, .3, .22); }, respawn: () => bell(f(5), .07, 1), heartbeat: () => { tone('sine', 74, 40, .16, .3 + a * .3); tone('sine', 62, 34, .2, .22 + a * .25, sfx, ac.currentTime + .16); }, chase: () => { tone('sawtooth', 60, 34, 2.2, .3); hiss(90, 500, 1.8, .5, .6); [1, 1.06].forEach(q => bell(92 * q, .16, 3)); }, tide: () => { tone('sawtooth', 52, 36, 2.6, .28); hiss(120, 60, 2.4, .5, .6); }, step: () => hiss(260 * r, 170, .05, .045),
       })[n]?.();
     },
   };

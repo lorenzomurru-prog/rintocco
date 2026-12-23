@@ -2,9 +2,11 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<title>Rintocco</title>
-<meta name="claude:search" content="Rintocco is a playable 2D atmospheric platformer (metroidvania style, similar in mood to Ori and the Blind Forest), in Italian. The player picks Eco (a small glowing long-eared creature), a jana fairy, a young Mamuthone or the rope-swinging Issohadore and travels across mountains above a sea of clouds, waking giant bells that grant double jump, dash, a trail bridge and glide; a snowy Sardinian night zone adds a second character, the Mamuthone. Painterly sunset look, keyboard, gamepad and touch controls.">
+<title>Janas</title>
+<meta name="claude:search" content="Janas is a playable 2D atmospheric platformer (metroidvania style, similar in mood to Ori and the Blind Forest), in Italian. The player picks Eco (a small glowing long-eared creature), a jana fairy, a young Mamuthone or the rope-swinging Issohadore and travels across mountains above a sea of clouds, waking giant bells that grant double jump, dash, a trail bridge and glide; a snowy Sardinian night zone adds a second character, the Mamuthone. Painterly sunset look, keyboard, gamepad and touch controls.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d1030"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Janas">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Forum&display=swap">
 <style>
 :root{color-scheme:dark;--ink:#fff3df;--deep:#1a1030;--ember:#ff8a55;--gold:#ffcf85}
@@ -20,12 +22,17 @@ button{font:700 18px "Alegreya Sans",system-ui,sans-serif;min-height:48px;paddin
 button:hover{background:#3b2050}button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .main{background:var(--ember);border-color:var(--ember);color:#2a0f1c}.main:hover{background:#ffa574}
 #heroes{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 10px}#title #move{margin:0 0 18px;font-size:18px;color:var(--gold)}#heroes button{display:grid;justify-items:center;gap:2px;padding:6px 14px 8px;border-radius:18px;border-color:#ffe7c855;font-size:16px;min-width:104px}#heroes canvas{width:75px;height:68px}#heroes [aria-checked=true]{border-color:var(--gold);background:#4a2a5ccc;box-shadow:0 0 0 2px var(--gold)}
-#worlds{background:#0d1030e6}.wide{width:min(1120px,100%);margin:auto}.top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:22px}#cards{display:grid;grid-template-columns:repeat(6,1fr);gap:16px}#cards button{grid-column:span 2;position:relative;display:grid;align-content:start;gap:2px;padding:0 0 14px;border-radius:18px;overflow:hidden;text-align:left;font-weight:500;border-color:#ffe7c844;background:#1d1740}#cards button:nth-child(4){grid-column:2/span 2}#cards button:hover{border-color:var(--gold);background:#2c2358}#cards canvas{width:100%;aspect-ratio:16/9;display:block;margin-bottom:10px;background:#141033}#cards b{font:400 26px/1.1 Forum,Georgia,serif;padding:0 16px}#cards span{font-size:16px;line-height:1.35;padding:0 16px;color:#e6d8cf}#cards i{position:absolute;top:10px;right:10px;font-style:normal;font-weight:700;font-size:14px;background:var(--gold);color:#2a0f1c;border-radius:12px;padding:3px 10px}#cards i:empty{display:none}
-@media(max-width:860px){#cards{grid-template-columns:1fr 1fr}#cards button,#cards button:nth-child(4){grid-column:auto}}@media(max-width:560px){#cards{grid-template-columns:1fr}h2{font-size:36px}}
+#worlds{background:#0d1030e6}.wide{width:min(1120px,100%);margin:auto}.top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:8px}
+.trip{display:grid;grid-template-columns:auto minmax(0,1fr);gap:clamp(24px,5vw,72px);align-items:center}.isle{position:relative;height:min(78vh,860px);aspect-ratio:600/1020}#map{width:100%;height:100%;display:block}
+#nodes button{position:absolute;width:48px;height:48px;min-height:0;padding:0;margin:-24px 0 0 -24px;border:0;border-radius:50%;background:none}#nodes span{position:absolute;left:50px;top:12px;white-space:nowrap;font-size:16px;text-shadow:0 0 6px #0d1030,0 0 6px #0d1030,0 1px 3px #0d1030;pointer-events:none}#nodes .shut span{color:#b9b5dc;font-weight:500}
+.leaf{max-width:520px}#view{width:100%;height:min(33vh,290px);object-fit:cover;display:block;border-radius:16px;background:#141033;margin-bottom:16px}h3{font:400 38px/1.05 Forum,Georgia,serif;margin:0}.leaf p{margin:8px 0 0}#wPlace{color:var(--gold);font-weight:700;margin-top:4px}#wTale{font-size:20px;min-height:4.4em}#wHow{color:#d9cfe0;min-height:1.45em}.leaf .row{margin-top:18px}
+button:disabled{opacity:.55;cursor:default}#openAll{border-color:transparent;background:none;padding-left:0;font-weight:500;text-decoration:underline;margin-top:8px}
+@media(max-width:760px){.trip{grid-template-columns:1fr;justify-items:center;gap:14px}.isle{height:min(52vh,430px)}#nodes span,#view{display:none}h2{font-size:36px}h3{font-size:32px}#wTale{font-size:18px}.leaf{width:100%}}
+@media(max-height:480px){.isle{height:calc(100vh - 110px)}#view{display:none}#wTale{font-size:17px;min-height:0}h2{font-size:32px}h3{font-size:28px}#nodes span{display:none}}
 .row{display:flex;flex-wrap:wrap;gap:12px}
 dl{display:flex;flex-wrap:wrap;gap:8px 28px;margin:24px 0 0;font-size:16px}dl div{display:flex;gap:8px}dt{font-weight:700;color:var(--gold)}dd{margin:0}
 #pause,#end{align-items:center;justify-content:center;background:#1a1030cc}
-.box{width:min(420px,100%);display:grid;gap:16px;margin:auto}#end{background:linear-gradient(#1a103000,#1a1030d9)}#end .box{width:min(560px,100%);text-align:center;margin:auto auto 4vh}#end .row{justify-content:center}#end p{margin:0}
+.box{width:min(420px,100%);display:grid;gap:16px;margin:auto}#end{background:linear-gradient(#1a103000,#1a1030d9)}#end .box{width:min(560px,100%);text-align:center;margin:auto auto 4vh}#end .row{justify-content:center}#end p{margin:0}#epi{font-size:20px}#stats{color:#d9cfe0}
 label{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:44px}input[type=range]{width:55%;height:32px;accent-color:var(--ember)}input[type=checkbox]{width:26px;height:26px;accent-color:var(--ember)}
 #hud{position:fixed;inset:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) auto max(16px,env(safe-area-inset-left));display:flex;align-items:center;gap:22px;pointer-events:none;text-shadow:0 1px 6px #1a1030}
 #lights{display:flex;gap:7px}#lights i{width:18px;height:18px;border-radius:50% 50% 50% 4px;transform:rotate(135deg);border:2px solid #ffe7c8;background:#1a103088;transition:.3s}#lights .on{background:var(--ember);box-shadow:0 0 14px var(--ember)}
@@ -41,7 +48,7 @@ label{display:flex;align-items:center;justify-content:space-between;gap:16px;min
 </style>
 </head>
 <body>
-<canvas id="game" tabindex="0" aria-label="Rintocco, area di gioco"></canvas>
+<canvas id="game" tabindex="0" aria-label="Janas, area di gioco"></canvas>
 <div id="hud" hidden>
   <div id="lights" role="img"></div>
   <div id="bells" role="img" aria-label="Campane risvegliate"><svg viewBox="0 0 24 26"><path d="M10 2h4v2c5 1 4 9 7 15v2H3v-2C6 13 5 5 10 4z"/></svg><svg viewBox="0 0 24 26"><path d="M10 2h4v2c5 1 4 9 7 15v2H3v-2C6 13 5 5 10 4z"/></svg><svg viewBox="0 0 24 26"><path d="M10 2h4v2c5 1 4 9 7 15v2H3v-2C6 13 5 5 10 4z"/></svg><svg viewBox="0 0 24 26"><path d="M10 2h4v2c5 1 4 9 7 15v2H3v-2C6 13 5 5 10 4z"/></svg></div>
@@ -54,28 +61,33 @@ label{display:flex;align-items:center;justify-content:space-between;gap:16px;min
 <section id="title">
   <div></div>
   <div>
-    <h1>Rintocco</h1>
+    <h1>Janas</h1>
     <p>Le grandi campane tacciono e il mondo si spegne. <span id="who">Sei Eco, l’ultimo suono rimasto.</span> Risvegliale tutte e quattro.</p>
     <div id="heroes" role="radiogroup" aria-label="Scegli il personaggio"><button role="radio" aria-checked="true"><canvas aria-hidden="true"></canvas>Eco</button><button role="radio" aria-checked="false"><canvas aria-hidden="true"></canvas>Jana</button><button role="radio" aria-checked="false"><canvas aria-hidden="true"></canvas>Mamuthone</button><button role="radio" aria-checked="false"><canvas aria-hidden="true"></canvas>Issohadore</button></div>
     <p id="move" aria-live="polite"></p>
-    <div class="row"><button id="cont" class="main" hidden>Continua</button><button id="go" class="main">Scegli il mondo</button><button id="demo">Prova la scia-ponte</button></div>
+    <div class="row"><button id="cont" class="main" hidden>Continua</button><button id="go" class="main">Apri la mappa</button><button id="demo">Prova la scia-ponte</button><button id="install" hidden>Installa l’app</button></div>
+    <p id="iosHow" aria-live="polite" hidden>Apri il sito in Safari, tocca Condividi, poi «Aggiungi alla schermata Home».</p>
     <dl><div><dt>Muoviti</dt><dd>frecce o A D</dd></div><div><dt>Salta</dt><dd>Spazio, tieni premuto per salire di più</dd></div><div><dt>Pareti</dt><dd>salta mentre le tocchi</dd></div><div><dt>Scia-ponte</dt><dd>↓ o S in aria, dopo l’arpa</dd></div><div><dt>Pausa</dt><dd>Esc</dd></div></dl>
   </div>
 </section>
 <section id="worlds" hidden><div class="wide">
-  <div class="top"><h2>Scegli il mondo</h2><button id="back">Indietro</button></div>
-  <div id="cards"></div>
+  <div class="top"><h2 id="worldsT">Il filo di luce</h2><button id="back">Indietro</button></div>
+  <div class="trip">
+    <div class="isle"><canvas id="map" width="600" height="1020" role="img" aria-label="Mappa della Sardegna con le cinque tappe"></canvas><div id="nodes"></div></div>
+    <div class="leaf"><canvas id="view" width="640" height="360" aria-hidden="true"></canvas><h3 id="wName"></h3><p id="wPlace"></p><p id="wTale" aria-live="polite"></p><p id="wHow"></p>
+      <div class="row"><button id="play" class="main">Parti</button><button id="next" hidden>Prossima tappa</button><button id="fresh" hidden>Ricomincia da capo</button></div><button id="openAll">Apri tutti i mondi</button></div>
+  </div>
 </div></section>
 <section id="pause" hidden><div class="box">
   <h2>Pausa</h2>
-  <button id="resume" class="main">Riprendi</button><button id="toCp">Torna all’ultima campana</button><button id="restart">Ricomincia da capo</button><button id="home">Torna alla home</button>
+  <button id="resume" class="main">Riprendi</button><button id="toCp">Torna all’ultima campana</button><button id="restart">Ricomincia da capo</button><button id="toMap">Torna alla mappa</button><button id="home">Torna alla home</button>
   <label for="vmus">Musica<input id="vmus" type="range" min="0" max="100" value="70"></label>
   <label for="vsfx">Effetti<input id="vsfx" type="range" min="0" max="100" value="80"></label>
   <label for="shake">Vibrazione dello schermo<input id="shake" type="checkbox"></label>
 </div></section>
 <section id="end" hidden><div class="box">
-  <h2 id="endT">Il mondo ha ritrovato la voce</h2><p id="stats"></p><div class="row"><button id="again" class="main">Gioca ancora</button><button id="more">Scegli un altro mondo</button><button id="home2">Torna alla home</button></div>
+  <h2 id="endT">Il mondo ha ritrovato la voce</h2><p id="epi"></p><p id="stats"></p><div class="row"><button id="more" class="main">Continua il viaggio</button><button id="again">Gioca ancora</button><button id="home2">Torna alla home</button></div>
 </div></section>
-<script src="sim.js"></script><script src="forest.js"></script><script src="art.js"></script><script src="audio.js"></script><script src="main.js"></script>
+<script src="sim.js"></script><script src="forest.js"></script><script src="art.js"></script><script src="map.js"></script><script src="audio.js"></script><script src="main.js"></script>
 </body>
 </html>
