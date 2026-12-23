@@ -145,7 +145,8 @@ function drawSea(c, W, H, cam, P, t) {      // coordinate schermo
 
 // ---------- terreno: contorno della griglia, arrotondato e irregolare ----------
 const solidT = (i, j) => i < 0 || i >= GW || j >= GH || j < -29 ? true : j < 0 ? LV.g[i] === 1 : LV.g[j * GW + i] === 1;
-const terrain = (() => {
+let terrain, blades, flowers, woodTrees = []; const lands = new Map();
+const makeTerrain = () => {
   const next = new Map(), key = (x, y) => (y + 40) * 1000 + x, add = (a, b, c, d) => { const k = key(a, b); (next.get(k) || next.set(k, []).get(k)).push([c, d]); };
   for (let j = -30; j <= GH; j++) for (let i = -1; i <= GW; i++) {
     if (!solidT(i, j)) continue;
@@ -180,18 +181,20 @@ const terrain = (() => {
     pts.forEach((p, i) => { const e = m(p, pts[(i + 1) % pts.length]); path.quadraticCurveTo(p[0], p[1], e[0], e[1]); }); path.closePath();
   }
   return { path, tops };
-})();
+};
 
 // erba e campanule sulle superfici
-const blades = [], flowers = [];
-for (let i = 2; i < GW - 2; i++) for (let j = 1; j < GH; j++) {
+const makeGrass = () => {
+ const blades = [], flowers = [];
+ for (let i = 2; i < GW - 2; i++) for (let j = 1; j < GH; j++) {
   if (!solidT(i, j) || solidT(i, j - 1)) continue;
-  const y = j * T, cave = i >= 154 && i < 196 && j > 24, x0 = i * T;
+  const y = j * T, cave = !LV.n && i >= 154 && i < 196 && j > 24, x0 = i * T;
   if (LV.spikes.some(s => x0 >= s.x - 2 && x0 < s.x + s.w && Math.abs(y - s.y) < 5)) continue;
-  for (let n = 0; n < 7; n++) { const h = hash(x0 + n, y); blades.push({ x: x0 + n * 6 + h * 5, y: y + 4, h: (cave ? 6 : 10) + hash(n, x0) * (cave ? 8 : 17), k: Math.floor(hash(x0, n + 3) * 3) + (x0 >= WX[1] * T ? 6 + 3 * WX.findLastIndex(q => x0 >= q * T) : x0 >= ZX ? 6 : cave ? 3 : 0), b: 0 }); }
+  for (let n = 0; n < 7; n++) { const h = hash(x0 + n, y); blades.push({ x: x0 + n * 6 + h * 5, y: y + 4, h: (cave ? 6 : 10) + hash(n, x0) * (cave ? 8 : 17), k: Math.floor(hash(x0, n + 3) * 3) + (LV.n ? 6 + 3 * LV.k : x0 >= WX[1] * T ? 6 + 3 * WX.findLastIndex(q => x0 >= q * T) : x0 >= ZX ? 6 : cave ? 3 : 0), b: 0 }); }
   if (hash(i * 3.3, j) < (cave ? .3 : .38)) flowers.push({ x: x0 + 8 + hash(i, 8) * 24, y: y + 2, h: 20 + hash(i, 9) * 22, o: 0, on: false, c: Math.floor(hash(i, 5) * 3), s: hash(i, 6) * 9 });
 }
-blades.sort((a, b) => a.x - b.x); flowers.sort((a, b) => a.x - b.x);
+blades.sort((a, b) => a.x - b.x); flowers.sort((a, b) => a.x - b.x); return { blades, flowers };
+};
 const GRASS = ['#7d2f45', '#b5483f', '#e07a45', '#2d6b70', '#3f8f86', '#6cc0a4', '#3e5078', '#7f97bf', '#d5e3f5', ...WOODS.slice(1).flatMap(w => w.grass)], PETAL = ['#fff1d6', '#ffc46b', '#9fe6de'];
 
 const trees = [[7, 40, 230, 1], [35.2, 36, 170, -1], [47, 36, 120, 1], [66.5, 34, 150, -1], [79, 22, 210, 1], [119, 20, 190, 1], [143, 10, 200, 1], [151.6, 10, 130, 1], [205.5, 28, 150, -1], [231.6, 28, 170, 1], [242.4, 19, 100, 1], [268, 28, 170, -1], [304.6, 6, 150, 1], [319, 6, 200, -1], [333, 30, 180, 1], [353.5, 30, 150, -1], [383, 30, 130, 1], [410, 30, 190, -1], [426, 30, 150, 1], [445, 30, 190, -1]];
@@ -231,22 +234,28 @@ function drawNuraghe(x, X, Y, h) {        // filari di blocchi di basalto con la
   x.fillStyle = '#060a18'; x.beginPath(); x.moveTo(X - 24, Y + 6); x.lineTo(X - 19, Y - 56); x.lineTo(X + 19, Y - 56); x.lineTo(X + 24, Y + 6); x.fill(); x.fillStyle = '#4a5a86'; x.fillRect(X - 32, Y - 68, 64, 14); x.fillStyle = '#060a18'; x.fillRect(X - 8, Y - h * .62, 16, 24);
 }
 const CH = 760, chunks = new Map(); let land = 0;   // 0 valle e notte, 1-3 boschi
-function setLand(k) { if (k !== land) { land = k; chunks.clear(); } if (k) freeWoods(k); }
+let landOf = null;
+function setLand(k) {                      // prepara la terra del livello caricato in LV
+  if (landOf === LV && land === k) return; landOf = LV; land = k; chunks.clear(); setMood(k, LV.mood || 0); if (k) freeWoods(k);
+  let q = lands.get(LV); if (!q) { q = { terrain: makeTerrain(), ...makeGrass(), woodTrees: LV.n ? levelTrees() : [] }; for (const o of lands.keys()) if (o !== MAIN) lands.delete(o); lands.set(LV, q); }
+  ({ terrain, blades, flowers, woodTrees } = q);
+}
 let chunkScale = 1;
 function bakeChunk(cx, cy) {
   const cv = mkCanvas(CH * chunkScale, CH * chunkScale), x = cv.getContext('2d'), X0 = cx * CH, Y0 = cy * CH;
   x.scale(chunkScale, chunkScale); x.translate(-X0, -Y0); const near = (a, b, m = 620) => a > X0 - m && a < X0 + CH + m && b > Y0 - m && b < Y0 + CH + m;
   // parete di fondo della gola
-  const wx = 153 * T, ww = 43 * T, wy = 20 * T + 80, wh = 36 * T;
+  if (!land) { const wx = 153 * T, ww = 43 * T, wy = 20 * T + 80, wh = 36 * T;
   if (X0 < wx + ww && X0 + CH > wx && Y0 < wy + wh && Y0 + CH > wy) {
     const g = x.createLinearGradient(wx, 0, wx + ww, 0); g.addColorStop(0, 'rgba(38,24,56,0)'); g.addColorStop(.16, 'rgba(34,22,54,.96)'); g.addColorStop(.88, 'rgba(34,22,54,.96)'); g.addColorStop(1, 'rgba(38,24,56,0)'); x.fillStyle = g; x.fillRect(wx, wy, ww, wh);
     for (let i = 0; i < 60; i++) { const px = wx + 300 + hash(i, 1) * (ww - 520), py = wy + hash(i, 2) * 12 * T; x.fillStyle = `rgba(${hash(i, 4) < .5 ? '92,60,110' : '14,10,30'},.28)`; x.beginPath(); x.ellipse(px, py, 40 + hash(i, 3) * 90, 14 + hash(i, 5) * 40, hash(i, 6) - .5, 0, TAU); x.fill(); }
-  }
-  if (X0 + CH > ZX) for (const [a, b, h] of [[343, 30, 300], [440.5, 30, 380]]) if (near(a * T, (b + OY) * T, 900)) drawNuraghe(x, a * T, (b + OY) * T, h);
-  if (land) { const h = LV.worlds[land].heart; if (near(h.x, h.y, 1100)) heartTree(x, land, h.x, h.y); for (const [k, a, b, h, d] of WTREES) if (k === land && near((WX[k] + a) * T, (b + OY) * T)) drawTree(x, (WX[k] + a) * T, (b + OY) * T, h, d); }
+  } }
+  if (!land && X0 + CH > ZX) for (const [a, b, h] of [[343, 30, 300], [440.5, 30, 380]]) if (near(a * T, (b + OY) * T, 900)) drawNuraghe(x, a * T, (b + OY) * T, h);
+  if (LV.n) { for (const [a, b, h, d] of woodTrees) if (near(a, b)) drawTree(x, a, b, h, d); for (const v of LV.vines) if (near(v.x, v.y)) vineAnchor(x, v.x, v.y); for (const h of LV.hollows) if (h.x + h.w + TM > X0 && h.x - TM < X0 + CH && h.y - TM < Y0 + CH && h.y + h.h + 60 > Y0) treeBack(x, h); for (const p of LV.wood) if (p.x + p.w + 20 > X0 && p.x - 20 < X0 + CH && near(X0, p.y)) plank(x, p); }
+  else if (land) { const h = LV.worlds[land].heart; if (near(h.x, h.y, 1100)) heartTree(x, land, h.x, h.y); for (const [k, a, b, h, d] of WTREES) if (k === land && near((WX[k] + a) * T, (b + OY) * T)) drawTree(x, (WX[k] + a) * T, (b + OY) * T, h, d); }
   else for (const t of trees) if (near(t[0] * T, (t[1] + OY) * T)) drawTree(x, t[0] * T, (t[1] + OY) * T, t[2], t[3]);
   for (const b of LV.bells) if (near(b.x, b.y, 900)) drawFrame(x, b);
-  for (const l of lanterns) if (near(l[0] * T, (l[1] + OY) * T, 100)) drawLantern(x, l[0] * T, (l[1] + OY) * T);
+  if (!land) for (const l of lanterns) if (near(l[0] * T, (l[1] + OY) * T, 100)) drawLantern(x, l[0] * T, (l[1] + OY) * T);
   x.save(); x.clip(terrain.path, 'evenodd');
   const r = rng(cx * 91 + cy * 17 + 5); let g = x.createLinearGradient(0, Y0, 0, Y0 + CH);
   const wd = land && WOODS[land], snow = !wd && X0 + CH > ZX + 200, at = y => mix(hex(wd ? wd.soil[0] : snow ? '#2c3a60' : '#4a2c50'), hex(wd ? wd.soil[1] : snow ? '#0d1329' : '#1b1330'), clamp((y - 300) / 2100, 0, 1)); g.addColorStop(0, css(at(Y0))); g.addColorStop(1, css(at(Y0 + CH))); x.fillStyle = g; x.fillRect(X0, Y0, CH, CH);

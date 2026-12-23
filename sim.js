@@ -1,14 +1,14 @@
 'use strict';
 // Janas: livello e fisica. Nessun accesso al DOM, così si può simulare anche in Node.
 // Misure in "tile" (1 tile = 40 unità). La y cresce verso il basso.
-const T = 40, GW = 910, GH = 68, OY = 4, DT = 1 / 120;
+const T = 40, GH = 68, OY = 4, DT = 1 / 120; let GW = 910;   // GW cambia con il livello
 const SEA = (54 + OY) * T;                 // superficie del mare di nuvole
 const ZX = 326 * T;                        // da qui in poi: la notte dei fuochi
 const WX = [0, 450, 650, 780, 910];         // i tre boschi: colonna d'inizio di ciascuno
 const bw = S => S.who ? 32 : 22, bh = S => S.who ? 46 : 34;   // corpo: 0 = Eco, 1 = Mamuthone
 const ABIL = { DOUBLE: 1, DASH: 2, GLIDE: 4, BRIDGE: 8 };
 
-const LV = (() => {
+const MAIN = (() => {
   const g = new Uint8Array(GW * GH);
   const R = (x, y, w, h, v = 1) => {
     for (let j = Math.max(0, y + OY); j < Math.min(GH, y + OY + h); j++)
@@ -98,9 +98,35 @@ const LV = (() => {
     // anelli a cui l'Issohadore aggancia il laccio
     hooks: [[93, 13], [112, 11.5], [212, 20.5], [219.5, 20.5], [236, 17], [248, 13], [256, 14.5], [392, 22.5], [WX[1] + 43, 19], [WX[1] + 85.5, 13], [WX[2] + 60, 8.5], [WX[2] + 68, 8.5], [WX[3] + 20, 21], [WX[3] + 28, 21], [WX[3] + 66, 5.5], [WX[3] + 97, 17.5]].map(([x, y]) => px(x, y)),
     plate: { ...px(371.5, 30), w: 2 * T }, lever: px(380, 30), wind: { ...px(402, -4), w: 12 * T, h: 34 * T },
-    tideFrom: { ...px(286, 20) }, tideTop: (9 + OY) * T,
+    tideFrom: { ...px(286, 20) }, tideTop: (9 + OY) * T, gw: GW, logs: [], breaks: [], vines: [], water: [], hollows: [], wood: [], birds: [],
   };
 })();
+// ---------- livelli separati ----------
+let LV = MAIN; const built = {};
+const far = { x: -1e5, y: -1e5 }, lvlOf = (k, n) => { const l = (typeof LEVELS === 'undefined' ? require('./levels.js').LEVELS : LEVELS)[k]; return l && l[n - 1]; };
+function useLevel(k = 0, n = 0) { const d = k && lvlOf(k, n); LV = d && !d.old ? built[k + '-' + n] ||= buildLevel(k, n, d) : MAIN; GW = LV.gw; return LV; }
+function buildLevel(k, n, d) {
+  const gw = d.w, g = new Uint8Array(gw * GH), px = (x, y) => ({ x: x * T, y: (y + OY) * T }), L = q => d[q] || [], notes = [], breaks = [];
+  const R = (x, y, w, h, v) => { for (let j = Math.max(0, y + OY); j < Math.min(GH, y + OY + h); j++) for (let i = Math.max(0, x); i < Math.min(gw, x + w); i++) g[j * gw + i] = v; };
+  R(0, -4, 3, 72, 1); R(gw - 3, -4, 3, 72, 1); for (const [x, y, w, h] of L('land')) R(x, y, w, h, 1);
+  // 5 = legno (solido, ma lo disegnano gli alberi cavi); da 10 in su = ciò che lo scatto abbatte o strappa
+  const hollows = L('hollow').map(([x, y, w, h, doors]) => { R(x, y, w, 1, 5); R(x, y, 1, h, 5); R(x + w - 1, y, 1, h, 5); for (const [s, f] of doors) R(s < 0 ? x : x + w - 1, f - 3, 1, 3, 0); return { ...px(x, y), w: w * T, h: h * T, doors: doors.map(([s, f]) => ({ s, y: (f + OY) * T })) }; });
+  for (const [x, y, w, h] of L('wood')) R(x, y, w, h, 5);
+  for (const [x, y, h, s] of L('trunks')) { R(x, y - h, 1, h, 10 + breaks.length); breaks.push({ kind: 'trunk', ...px(x + .5, y), h: h * T, s, x0: (s > 0 ? x + .5 : x + .5 - h) * T, x1: (s > 0 ? x + .5 + h : x + .5) * T }); }
+  for (const [x, y, h] of L('webs')) { R(x, y, 1, h, 10 + breaks.length); breaks.push({ kind: 'web', ...px(x + .5, y), h: h * T, s: 0, x0: 0, x1: 0 }); }
+  for (const [x0, y0, x1, y1, m, h = 0] of L('notes')) for (let i = 0; i < m; i++) { const u = m > 1 ? i / (m - 1) : 0; notes.push(px(x0 + (x1 - x0) * u, y0 + (y1 - y0) * u - 4 * h * u * (1 - u))); }
+  const worlds = []; worlds[k] = { cps: L('cps').map(p => px(...p)), exit: d.exit && px(...d.exit), heart: d.heart && px(...d.heart) };
+  return { ...MAIN, k, n, name: d.name, dark: !!d.dark, mood: d.mood || 0, gw, g, notes, nMain: notes.length, worlds, hollows, breaks, start: worlds[k].cps[0],
+    bells: [], fires: [], plate: { ...far, w: 0 }, lever: far, wind: { ...far, w: 0, h: 0 }, pyre: far, mam: far, harp: far, tideFrom: far,
+    shrooms: L('shrooms').map(p => px(...p)), leaves: L('leaves').map(([x, y]) => ({ ...px(x, y), w: 2.6 * T })), seeds: L('seeds').map(p => px(...p)),
+    chimes: L('buds').map(([x, y]) => ({ ...px(x, y), k: 0 })), echoes: L('shelves').map(([c, x, y, w]) => ({ ...px(x, y), w: w * T, c })),
+    spikes: L('spikes').map(([x, y, w]) => ({ ...px(x, y), w: w * T })), foes: L('foes').map(([x, y, ax, ay, w]) => ({ ...px(x, y), ax: ax * T, ay: ay * T, w })),
+    drafts: L('drafts').map(([x, y, w, h]) => ({ ...px(x, y), w: w * T, h: h * T })), hooks: L('hooks').map(p => px(...p)),
+    logs: L('logs').map(([x, y, w, ax, ay, per, ph, kind]) => ({ ...px(x, y), w: w * T, ax: ax * T, ay: ay * T, per, ph, kind })), vines: L('vines').map(([x, y, l]) => ({ ...px(x, y), len: l * T })),
+    water: L('water').map(([x, y, w]) => ({ ...px(x, y), w: w * T })), wood: L('wood').map(([x, y, w, h]) => ({ ...px(x, y), w: w * T, h: h * T })), birds: L('birds').map(p => px(...p)) };
+}
+const logAt = (e, t) => { const a = Math.sin(t / e.per * 6.283185307179586 + e.ph); return [e.x + a * e.ax, e.y + a * e.ay]; };
+const downAt = (S, i) => S.t - S.fa[i];    // secondi da quando l'ostacolo i è stato abbattuto (enorme se è in piedi)
 
 const K = {
   run: 340, acc: 4200, air: .65, rise: 1884, fall: 3100, jump: 716, cut: .45, maxFall: 860,
@@ -120,14 +146,15 @@ const HK = [
 const ROPE = { range: 8.6 * T, len: 4.4 * T, reel: 420, acc: 1000, pull: 16 * T, pullT: .95 };
 const NEVER = -1e9;
 
-function newState(cp = -1, harp = false) {
+function newState(cp = -1, harp = false, keep = false) {
+  if (!keep) useLevel();
   harp = harp && cp === 1;
   const p = cp < 0 ? LV.start : harp ? LV.harp : LV.bells[cp];
   let ab = harp ? ABIL.BRIDGE : 0; for (let i = 0; i <= cp; i++) ab |= LV.bells[i].ab;
   return {
     t: 0, tick: 0, x: p.x, y: p.y, px: p.x, py: p.y, vx: 0, vy: 0, face: 1, ground: false, wall: 0,
     lastG: NEVER, lastP: NEVER, lastW: NEVER, wDir: 0, air: 1, dashOk: true, dash: 0, dashCd: 0, lock: 0, gliding: false,
-    pj: false, pd: false, inv: 0, dead: 0, hold: 0, kind: 0, gal: 0, fl: 0, hk: -1, rl: 0, pull: null, w: 0, lf: LV.leaves.map(() => -9), sd: LV.seeds.map(() => -9), bn: false, hp: 4, ab, bells: (1 << (cp + 1)) - 1, cp, sx: p.x, sy: p.y,
+    pj: false, pd: false, inv: 0, dead: 0, hold: 0, kind: 0, gal: 0, fl: 0, hk: -1, rl: 0, pull: null, w: 0, lf: LV.leaves.map(() => -9), sd: LV.seeds.map(() => -9), bn: false, on: -1, vn: -1, vc: 0, fa: LV.breaks.map(() => NEVER), hp: 4, ab, bells: (1 << (cp + 1)) - 1, cp, sx: p.x, sy: p.y,
     who: 0, duo: false, o: null, zone: false, fire: 0, brk: 0, gate: false, sw: false, ringCd: 0, rang: 0, ps: false, passive: false, onHead: false,
     ch: LV.chimes.map(() => 0), broke: cp >= 2 || harp, path: [], br: null, brT: 0, brOk: true, onBr: false, pb: false, foeDead: 0, tide: 0, esc: 0, escT: 0, win: false, ev: [], fast: false,
   };
@@ -141,7 +168,7 @@ function swapBody(S) {                     // scritto per esteso perché gira a 
   S.who ^= 1;
 }
 function newBody(x, y, face = 1) { return { x, y, px: x, py: y, vx: 0, vy: 0, face, ground: true, wall: 0, lastG: NEVER, lastP: NEVER, lastW: NEVER, wDir: 0, air: 1, dashOk: true, dash: 0, dashCd: 0, lock: 0, gliding: false, pj: false, pd: false, pb: false, onBr: false, onHead: false, sx: x, sy: y }; }
-function newWorld(k) { const S = newState(2), p = LV.worlds[k].cps[0]; S.w = k; S.ab = 15; S.bells = 0; S.x = S.px = S.sx = p.x; S.y = S.py = S.sy = p.y; return S; }
+function newWorld(k, n = 0) { useLevel(k, n); const S = newState(LV.n ? -1 : 2, false, true), p = LV.worlds[k].cps[0]; S.w = k; S.broke = true; S.ab = 15; S.bells = 0; S.x = S.px = S.sx = p.x; S.y = S.py = S.sy = p.y; return S; }
 function newZone() { const S = newState(2); S.zone = true; S.ab = 15; S.bells = 0; const p = LV.fires[0]; S.x = S.px = S.sx = p.x; S.y = S.py = S.sy = p.y; return S; }
 // x = centro del corpo, y = piedi
 function solidAt(S, i, j) {
@@ -149,7 +176,7 @@ function solidAt(S, i, j) {
   if (j < 0) return LV.g[i] === 1 ? 1 : 0;
   if (j >= GH) return 0;
   const v = LV.g[j * GW + i];
-  return v === 2 && S.broke || v === 9 && S.gate || (v === 3 || v === 4) && S.brk >> v - 3 & 1 ? 0 : v;
+  return v === 2 && S.broke || v === 9 && S.gate || (v === 3 || v === 4) && S.brk >> v - 3 & 1 || v >= 10 && S.fa[v - 10] >= 0 ? 0 : v;
 }
 function hits(S, x, y) {
   const PW = bw(S), PH = bh(S);
@@ -194,7 +221,7 @@ function respawn(S) {
   } else if (S.tide) S.tide = LV.tideFrom.y + 15 * T;
   S.x = S.px = S.sx; S.y = S.py = S.sy; S.vx = S.vy = 0; S.inv = 1; S.ch = S.ch.map(() => 0);
   S.lastP = S.lastG = S.lastW = NEVER; S.gliding = false; S.esc = S.escT = 0;
-  S.lf = LV.leaves.map(() => -9); S.sd = LV.seeds.map(() => -9); S.bn = false; S.hk = -1; S.pull = null; S.path = []; S.br = null; S.brT = 0; S.brOk = true; S.onBr = false;
+  S.lf = LV.leaves.map(() => -9); S.sd = LV.seeds.map(() => -9); S.bn = false; S.hk = S.vn = S.on = -1; S.pull = null; S.path = []; S.br = null; S.brT = 0; S.brOk = true; S.onBr = false;
   emit(S, 'respawn');
 }
 
@@ -246,6 +273,9 @@ function body(S, I) {
     if (Math.abs(nx - S.o.x) < 26 && !hits(S, nx, ny)) { S.x = nx; S.y = ny; S.vx = S.vy = 0; S.face = S.o.face; S.ground = true; S.brOk = true; S.lastG = S.tick; return; }
     S.onHead = false;
   }
+  if (S.on >= 0) {                         // il tronco porta con sé chi ci sta sopra
+    const e = LV.logs[S.on], [x0, y0] = logAt(e, S.t - DT), [x1, y1] = logAt(e, S.t); S.on = -1; if (!hits(S, S.x + x1 - x0, S.y)) S.x += x1 - x0; if (!hits(S, S.x, S.y + y1 - y0)) S.y += y1 - y0;
+  }
   let l = I.l, r = I.r, j = I.j, d = I.d, b = !!I.b;
   if (S.hold > 0) l = r = j = d = b = false;
   const jp = j && !S.pj, jr = !j && S.pj, dp = d && !S.pd, bp = b && !S.pb;
@@ -279,6 +309,11 @@ function body(S, I) {
     S.br = p; S.brT = Q.bridge; S.brOk = false; S.dash = 0; S.vy = 0; S.gliding = false; S.lock = 0; S.vx = Math.max(-K.run, Math.min(K.run, S.vx));
     emit(S, 'bridge');
   }
+  // liane: si afferrano al volo, Salto o Scatto per lasciarle
+  if (eco && S.vn >= 0 && (jp || dp || S.ground)) { S.vn = -1; S.vc = S.tick + 40; S.lock = 10; S.dashOk = true; S.air = 1; S.fl = Q.flutter; if (jp) { S.vy = Math.min(S.vy, 0) * .6 - 560; S.vx *= 1.1; S.lastP = NEVER; } emit(S, 'letgo'); }
+  else if (eco && S.vn < 0 && S.hk < 0 && !S.ground && S.tick > S.vc) for (let i = 0; i < LV.vines.length; i++) {
+    const v = LV.vines[i], dy = S.y - 20 - v.y; if (Math.abs(S.x - v.x) < 18 && dy > v.len * .35 && dy < v.len + 14) { S.vn = i; S.rl = Math.min(dy, v.len); S.dash = 0; S.gliding = false; S.lock = 0; S.air = 1; S.brOk = true; S.lastP = NEVER; emit(S, 'grab', i); break; }
+  }
   // scatto
   if (dp && (eco ? S.ab & ABIL.DASH : S.ground) && S.dashOk && !S.dashCd && !S.dash) {
     S.dash = eco ? Q.dashT : M.chargeT; S.dashOk = false; S.dashCd = K.dashCd + S.dash; S.lock = 0;
@@ -288,8 +323,8 @@ function body(S, I) {
   if (S.dash > 0) {
     S.dash--; S.vx = S.face * (eco ? K.dash : M.charge); S.vy = 0; S.gliding = false;
     if (!S.dash) S.vx = S.face * RUN;
-  } else if (eco && S.hk >= 0) {            // pendolo: gravità, spinta di lato, poi la fune riporta sul cerchio
-    const h = LV.hooks[S.hk]; S.rl = Math.max(Math.min(S.rl, ROPE.len), S.rl - ROPE.reel * DT);
+  } else if (eco && (S.hk >= 0 || S.vn >= 0)) {            // pendolo: gravità, spinta di lato, poi la fune riporta sul cerchio
+    const h = S.vn >= 0 ? LV.vines[S.vn] : LV.hooks[S.hk]; if (S.vn < 0) S.rl = Math.max(Math.min(S.rl, ROPE.len), S.rl - ROPE.reel * DT);
     if (dir) S.face = dir; S.vx += dir * ROPE.acc * DT; S.vy += K.rise * DT; const sp = Math.hypot(S.vx, S.vy); if (sp > 760) { S.vx *= 760 / sp; S.vy *= 760 / sp; }
     const nx = S.x + S.vx * DT - h.x, ny = S.y - 20 + S.vy * DT - h.y, d = Math.hypot(nx, ny);
     if (d > S.rl) { S.vx = (h.x + nx / d * S.rl - S.x) / DT; S.vy = (h.y + ny / d * S.rl + 20 - S.y) / DT; }
@@ -331,6 +366,9 @@ function body(S, I) {
   const q = LV.wind, windy = S.x > q.x && S.x < q.x + q.w && S.y > q.y && S.y < q.y + q.h + 4 && !(eco && S.onHead), push = windy ? (eco ? Q.wind : K.windMam) : 0;
   const mv = S.vx + push; let nx = S.x + mv * DT, h = hits(S, nx, S.y);
   if (h === 2 && S.dash > 0) { S.broke = true; emit(S, 'break'); h = hits(S, nx, S.y); }
+  if (h >= 10 && eco && S.dash > 0) {      // un tronco secco o una ragnatela
+    const q = LV.breaks[h - 10]; S.fa = S.fa.slice(); S.fa[h - 10] = S.t; emit(S, 'crack', h - 10); if (q.kind === 'trunk') { S.dash = 0; S.hold = .6; S.vx = 0; nx = S.x; } h = hits(S, nx, S.y);
+  }
   if (h > 2 && h < 9 && !eco && S.dash > 0) { S.brk |= 1 << h - 3; emit(S, 'smash', nx); h = hits(S, nx, S.y); }
   if (h) {
     const s = Math.sign(mv);
@@ -358,6 +396,10 @@ function body(S, I) {
   }
   if (S.w && !S.ground && S.vy >= 0) for (let i = 0; i < LV.leaves.length; i++) {   // foglie: reggono poco, poi ricrescono
     const e = LV.leaves[i], a = S.t - S.lf[i]; if (S.x + PW / 2 > e.x && S.x - PW / 2 < e.x + e.w && S.y <= e.y + .01 && ny >= e.y && !(a > .75 && a < 3)) { ny = e.y; S.ground = true; S.vy = 0; echo = true; if (a >= 3) { S.lf = S.lf.slice(); S.lf[i] = S.t; emit(S, 'leaf', i); } }
+  }
+  if (S.w && !S.ground && S.vy >= 0) {
+    for (let i = 0; i < LV.logs.length; i++) { const e = LV.logs[i], [ex, ey] = logAt(e, S.t); if (S.x + PW / 2 > ex && S.x - PW / 2 < ex + e.w && S.y <= Math.max(ey, logAt(e, S.t - DT)[1]) + .01 && ny >= ey && !hits(S, S.x, ey)) { ny = ey; S.ground = true; S.vy = 0; echo = !!(e.ax || e.ay); S.on = i; } }
+    for (let i = 0; i < LV.breaks.length; i++) { const e = LV.breaks[i], a = downAt(S, i); if (a > .5 && a < 1e6 && S.x + PW / 2 > e.x0 && S.x - PW / 2 < e.x1 && S.y <= e.y + .01 && ny >= e.y) { ny = e.y; S.ground = true; S.vy = 0; } }
   }
   const onBr = S.onBr; S.onBr = false;
   if (!S.ground && S.brT > 0 && S.vy >= 0) {
@@ -405,7 +447,9 @@ function world(S) {
     // la fuga: il Silenzio parte da dietro, prende velocità e non resta mai troppo lontano
     if (w.chase && !S.win && !S.esc && S.x > w.chase.on && S.dead <= 0) { S.esc = w.chase.from; S.escT = 0; emit(S, 'chase'); }
     if (S.esc && !S.win) { S.escT += DT; S.esc = Math.max(S.esc + K.esc * Math.min(1, Math.max(0, S.escT - .6) / 2.4) * DT, S.x - K.lag - 200 * Math.max(0, 1 - S.escT)); if (S.x < S.esc + 6) hurt(S, 'tide'); }
-    if (!S.win && Math.abs(S.x - w.heart.x) < 40 && S.ground) { S.win = true; S.esc = 0; S.hold = 99; S.vx = 0; emit(S, 'heart'); }
+    if (w.exit && !S.win && S.dead <= 0 && Math.abs(S.x - w.exit.x) < 34 && Math.abs(S.y - w.exit.y) < 8 && S.ground) { S.win = true; S.hold = 99; S.vx = 0; emit(S, 'exit'); }
+    for (const q of LV.water) if (S.x > q.x - 10 && S.x < q.x + q.w + 10 && S.y > q.y + 26 && S.y < q.y + 200 && !(S.dead > 0)) { emit(S, 'splash'); hurt(S, 'fall'); }
+    if (w.heart && !S.win && Math.abs(S.x - w.heart.x) < 40 && S.ground) { S.win = true; S.esc = 0; S.hold = 99; S.vx = 0; emit(S, 'heart'); }
   }
   // campanelle
   for (let i = 0; i < LV.chimes.length; i++) {
@@ -419,7 +463,7 @@ function world(S) {
     S.ab |= ABIL.BRIDGE; S.hp = 4; S.hold = 1.3; S.vx = 0; S.dash = 0; S.sx = LV.harp.x; S.sy = LV.harp.y; emit(S, 'harp');
   }
   // grandi campane
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < LV.bells.length; i++) {
     const b = LV.bells[i];
     if (!(S.bells >> i & 1) && Math.abs(S.x - b.x) < 34 * b.size && S.y > b.y - 260 && S.y <= b.y + 2) {
       if (i === 3 && !S.ground) continue;
@@ -441,9 +485,9 @@ function world(S) {
   for (const s of LV.spikes) if (S.x + 6 > s.x && S.x - 6 < s.x + s.w && S.y > s.y - 16 && S.y < s.y + 8) hurt(S, 'spike');
   if (S.y > SEA + 60) hurt(S, 'fall');
   // la marea del Silenzio
-  if (!S.tide && !S.win && !(S.bells >> 3 & 1) && S.ground && S.x > 286 * T && S.x < 290 * T && S.y <= LV.tideFrom.y + 1) {
+  if (!S.w && !S.tide && !S.win && !(S.bells >> 3 & 1) && S.ground && S.x > 286 * T && S.x < 290 * T && S.y <= LV.tideFrom.y + 1) {
     S.tide = LV.tideFrom.y + 15 * T; S.sx = 287 * T; S.sy = LV.tideFrom.y; emit(S, 'tide');
   }
   if (S.tide) { S.tide = Math.max(LV.tideTop, S.tide - K.tide * DT); if (S.y > S.tide + 14) hurt(S, 'tide'); }
 }
-if (typeof module !== 'undefined') module.exports = { WX, newWorld, hookFor, pullFor, HK, newZone, swapBody, T, OY, LV, K, newState, step, hits, DT, ABIL };
+if (typeof module !== 'undefined') module.exports = { get LV() { return LV; }, WX, logAt, useLevel, newWorld, hookFor, pullFor, HK, newZone, swapBody, T, OY, K, newState, step, hits, DT, ABIL };

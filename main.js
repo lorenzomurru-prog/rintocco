@@ -7,7 +7,9 @@ let S = newState(), mode = 'title', W = 1, H = 1, scale = 1, view = 1;
 const cam = { x: 0, y: 0, fx: S.x, fy: S.y, look: 0, zoom: 1 }, A = { phase: 0, sq: 0, sqv: 0 }, AM = { phase: 0, sq: 0, sqv: 0 }, now2 = () => S.who ? AM : A;
 let dawn = 0, ringK = 0, fireK = LV.fires.map(() => 0), last = null;
 let stage = 0, trauma = 0, stop = 0, now = 0, flash = 0, caveK = 0, playT = 0, falls = 0, got = new Uint8Array(LV.notes.length), nGot = 0, sinceHeal = 0;
-let parts = [], waves = [], trail = [], swing = LV.bells.map(() => ({ a: 0, v: 0 })), lit = LV.bells.map(() => 0), chSw = LV.chimes.map(() => 0);
+let parts = [], waves = [], trail = [], swing = [], lit = [], chSw = [], logDip = [], vineSw = [], flock = [], inTree = [], fell = [];
+// le liste che dipendono dal livello caricato
+function fit() { got = new Uint8Array(LV.notes.length); swing = LV.bells.map(() => ({ a: 0, v: 0 })); lit = LV.bells.map(() => 0); chSw = LV.chimes.map(() => 0); shSq = LV.shrooms.map(() => 0); logDip = LV.logs.map(() => 0); vineSw = LV.vines.map(() => 0); flock = LV.birds.map(() => -1); inTree = LV.hollows.map(() => 0); fell = LV.breaks.map(() => true); }
 const opt = { shake: !reduce };
 
 // ---------- salvataggio ----------
@@ -17,14 +19,14 @@ const valid = s => s && Number.isInteger(s.cp) && s.cp >= 0 && s.cp < 3 && Array
 function store() { if (demo) return; save = { cp: S.cp, harp: !!(S.ab & 8), got: [...got], playT, falls }; try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { } }
 let demo = false;
 function begin(from) {
-  last = from; demo = !!from?.demo; S = from?.world ? newWorld(from.world) : from?.zone ? newZone() : newState(from ? from.cp : -1, !!from?.harp); S.kind = heroKind; setLand(S.w); springK.fill(0); shSq.fill(0); springK[0] = 1; nTot = S.w ? LV.notes.filter(n => n.x > WX[S.w] * T && n.x < WX[S.w + 1] * T).length : LV.nMain; dawn = ringK = 0; escX = escK = 0; fireK.fill(0);
-  if (demo && !S.zone && !S.w) { S.broke = true; S.x = S.px = S.sx = 197 * T; S.y = S.py = S.sy = LV.harp.y; } got.fill(0); if (from) from.got.forEach((v, i) => { if (i < got.length) got[i] = v ? 1 : 0; });
+  last = from; demo = !!from?.demo; S = from?.world ? newWorld(from.world, from.n) : from?.zone ? newZone() : newState(from ? from.cp : -1, !!from?.harp); S.kind = heroKind; setLand(S.w); fit(); lvN = from?.n || 0; exitK = 0; springK.fill(0); springK[0] = 1; nTot = LV.n ? LV.notes.length : S.w ? LV.notes.filter(n => n.x > WX[S.w] * T && n.x < WX[S.w + 1] * T).length : LV.nMain; dawn = ringK = 0; escX = escK = 0; fireK.fill(0);
+  if (demo && !S.zone && !S.w) { S.broke = true; S.x = S.px = S.sx = 197 * T; S.y = S.py = S.sy = LV.harp.y; } if (from) from.got.forEach((v, i) => { if (i < got.length) got[i] = v ? 1 : 0; });
   nGot = got.reduce((a, b) => a + b, 0); playT = from?.playT || 0; falls = from?.falls || 0; sinceHeal = 0;
   lit = LV.bells.map((_, i) => S.bells >> i & 1); parts = []; waves = []; trail = []; earInit = false; for (const f of flowers) { f.o = 0; f.on = false; }
   cam.fx = S.x; cam.fy = S.y; snap = true; stage = S.cp + 1; mode = 'play'; stop = 0; trauma = 0; Snd.layer(S.zone ? 0 : S.w ? 1 : S.cp + 1); show(null); hud(); cv.focus();
   if (!from) { say('Il mondo ha perso la voce.', `${INTRO[heroKind]} ${MOVE[heroKind]}`, 8); }
 }
-let snap = true, strum = -1, nTot = 0, escX = 0, escK = 0, beatT = 0; const springK = [1, 0, 0, 0], shSq = LV.shrooms.map(() => 0);
+let snap = true, strum = -1, nTot = 0, escX = 0, escK = 0, beatT = 0; const springK = [1, 0, 0, 0]; let shSq = [], lvN = 0, exitK = 0;
 
 // ---------- interfaccia ----------
 const NAMES = ['Eco', 'Jana', 'Mamuthone', 'Issohadore'], ART = ['Eco', 'la jana', 'il giovane Mamuthone', 'l’Issohadore'], INTRO = ['Sei Eco, l’ultimo suono rimasto.', 'Sei una jana, piccola fata delle grotte.', 'Sei un giovane Mamuthone.', 'Sei l’Issohadore, che guida i Mamuthones con la fune.'];
@@ -36,7 +38,7 @@ function pick(i, keep) {                   // le mosse di ciascuno sono in HK, d
 function portraits() {
   const was = heroKind; [...$('heroes').children].forEach((b, i) => { const v = b.querySelector('canvas'), q = v.getContext('2d'); v.width = 176; v.height = 160; q.scale(...(i ? [3, 3] : [2.7, 2.7])); heroKind = i; drawHero(q, { vx: 0, vy: 0, face: 1, ground: true, dash: 0, wall: 0, gliding: false, inv: 0, hold: 0 }, [37, 31, 32, 30][i], [57, 50, 50, 50][i], { plain: true, phase: 0, sq: 0, face: 1 }, 0, 1, 0); b.onclick = () => pick(i, true); }); heroKind = was; earInit = false;
 }
-function show(id) { for (const s of ['title', 'worlds', 'pause', 'end']) $(s).hidden = s !== id; $('hud').hidden = id === 'title' || id === 'worlds' || id === 'end'; $('touch').hidden = !touch || id !== null; if (id) $(id).querySelector('.main:not([hidden])')?.focus({ preventScroll: true }); }
+function show(id) { if (id === 'end') { $('more').textContent = LV.n ? `Vai al livello ${lvN + 1}` : 'Continua il viaggio'; $('endMap').hidden = !LV.n; $('home2').hidden = !!LV.n; } for (const s of ['title', 'worlds', 'pause', 'end']) $(s).hidden = s !== id; $('hud').hidden = id === 'title' || id === 'worlds' || id === 'end'; $('touch').hidden = !touch || id !== null; if (id) $(id).querySelector('.main:not([hidden])')?.focus({ preventScroll: true }); }
 function hud() {
   $('lights').innerHTML = [0, 1, 2, 3].map(i => `<i class="${i < S.hp ? 'on' : ''}"></i>`).join(''); $('lights').setAttribute('aria-label', `Luci: ${S.hp} su 4`);
   $('bells').hidden = S.zone || S.w > 0; $('notes').hidden = S.zone; $('swap').hidden = !S.duo; $('swap').textContent = S.who ? `${heroKind === 2 ? 'Grande' : 'Mamuthone'} ⇄ ${heroKind === 2 ? 'Giovane' : NAMES[heroKind]}` : `${heroKind === 2 ? 'Giovane' : NAMES[heroKind]} ⇄ ${heroKind === 2 ? 'Grande' : 'Mamuthone'}`;
@@ -49,8 +51,12 @@ $('go').onclick = () => { Snd.start(); worlds(); };
 // ---------- la mappa ----------
 const done = { get v() { try { return +localStorage.getItem('rintocco-mondi') || 0; } catch { return 0; } }, add(b) { try { localStorage.setItem('rintocco-mondi', this.v | 1 << b); } catch { } } };
 const HINT = [, 'Salta sui funghi luminosi: ti lanciano in alto. In fondo c’è il cuore del bosco.', 'Le foglie cedono dopo un attimo. Nelle correnti tieni premuto Salto per salire.', 'Tocca i semi di luna in aria: ridanno scatto e doppio salto.'];
-function play(i) {
-  Snd.start(); if (!i) return begin(save); if (i === 4) { begin({ zone: true, demo: true, got: [] }); say(TALE[4].n, 'I Mamuthones sono diventati pietra e l’inverno non finisce. Cerca il primo.', 6); }
+// livelli completati di ogni mondo: { mondo: maschera di bit }
+const lvs = { read() { try { return JSON.parse(localStorage.getItem('rintocco-livelli')) || {}; } catch { return {}; } }, has(k, n) { return !!(this.read()[k] >> n & 1) || isDone(k); }, add(k, n) { const o = this.read(); o[k] = (o[k] || 0) | 1 << n; try { localStorage.setItem('rintocco-livelli', JSON.stringify(o)); } catch { } } };
+const lvOpen = (k, n) => allOpen || n === 1 || lvs.has(k, n - 1); let selL = 1;
+function play(i, n = 0) {
+  Snd.start(); const L = LEVELS[i]; if (L) { const q = L[(n ||= selL) - 1]; begin({ world: i, n, demo: true, got: [] }); return say(`${n}. ${q.name}`, q.hint, 6); }
+  if (!i) return begin(save); if (i === 4) { begin({ zone: true, demo: true, got: [] }); say(TALE[4].n, 'I Mamuthones sono diventati pietra e l’inverno non finisce. Cerca il primo.', 6); }
   else { begin({ world: i, demo: true, got: [] }); say(TALE[i].n, HINT[i], 7); }
 }
 // ogni mondo finito accende la sua zona e apre la successiva; «Apri tutti» toglie i lucchetti
@@ -62,21 +68,28 @@ function thumb(i) {                        // la veduta si dipinge la prima volt
   if (!thumbs[i]) { const v = thumbs[i] = mkCanvas(640, 360), q = v.getContext('2d'), h = 690, w = h * 16 / 9; q.scale(360 / h, 360 / h); if (i > 0 && i < 4) { drawForest(q, w, h, { x: WX[i] * T + 900, y: 800 }, i, .15, 3, .36); for (const id of [...woodCache.keys()]) if (id.endsWith('_0.36')) woodCache.delete(id); } else drawSky(q, w, h, { x: 1500, y: 1500 }, i ? palZone(.12) : palAt(1.6), i ? 2.7 : 1.6, 3, i > 0); }
   $('view').getContext('2d').drawImage(thumbs[i], 0, 0);
 }
-function choose(i) {
+function choose(i, n) {
   sel = i; const Q = TALE[i], d = isDone(i), o = isOpen(i); [...$('nodes').children].forEach((e, n) => { e.setAttribute('aria-pressed', n === i); e.setAttribute('aria-label', `${TALE[n].n}${isDone(n) ? ', completato' : isOpen(n) ? '' : ', ancora chiuso'}`); e.classList.toggle('shut', !isOpen(n)); });
   $('wName').textContent = Q.n; $('wPlace').textContent = Q.place + (d ? ', zona riaccesa' : ''); $('wTale').textContent = !o ? `Il filo di luce non arriva ancora qui. Prima completa «${TALE[i - 1].n}».` : d ? Q.post : Q.pre; $('wHow').textContent = o ? Q.how : ''; const cont = !i && !!save;
-  $('play').disabled = !o; $('play').textContent = !o ? 'Ancora chiuso' : cont ? 'Continua' : d ? 'Gioca ancora' : 'Parti'; $('fresh').hidden = !cont; setTimeout(() => { if (sel === i && !$('worlds').hidden) thumb(i); }, 30);
+  $('play').disabled = !o; $('play').textContent = !o ? 'Ancora chiuso' : cont ? 'Continua' : d ? 'Gioca ancora' : 'Parti'; $('fresh').hidden = !cont; levels(i, n); setTimeout(() => { if (sel === i && !$('worlds').hidden) thumb(i); }, 30);
+}
+function levels(i, n) {                     // la fila dei livelli sotto il racconto
+  const L = o => LEVELS[i][o - 1], e = $('levels'); e.hidden = !LEVELS[i] || !isOpen(i); $('worlds').classList.toggle('many', !e.hidden); if (e.hidden) return;
+  if (!n) { n = 1; while (n < LEVELS[i].length && lvs.has(i, n)) n++; if (isDone(i)) n = 1; } selL = n;
+  e.innerHTML = ''; LEVELS[i].forEach((q, j) => { const m = j + 1, b = document.createElement('button'), ok = lvs.has(i, m), op = lvOpen(i, m); b.textContent = m; b.disabled = !op; b.className = ok ? 'ok' : ''; b.setAttribute('aria-pressed', m === n); b.setAttribute('aria-label', `Livello ${m}: ${q.name}${ok ? ', completato' : op ? '' : ', ancora chiuso'}`); b.onclick = () => levels(i, m); e.append(b); });
+  $('wHow').innerHTML = '<b></b> '; $('wHow').firstChild.textContent = `${L(n).name}.`; $('wHow').append(L(n).hint); $('play').textContent = `Gioca il livello ${n}`;
 }
 function worlds(from = -1) {               // from = mondo appena completato: la sua zona si accende sotto gli occhi
   mode = 'title'; show('worlds'); $('worlds').scrollTop = 0; fresh = from; TALE.forEach((_, i) => { litM[i] = isDone(i) && i !== from ? 1 : 0; }); if (from >= 0) Snd.play('spring', 0);
-  const nx = TALE.findIndex((_, i) => !isDone(i) && isOpen(i)); $('worldsT').textContent = nx < 0 ? 'L’isola ha ritrovato la voce' : 'Il filo di luce'; choose(from >= 0 ? from : nx < 0 ? 4 : nx); $('openAll').hidden = allOpen || TALE.every((_, i) => isOpen(i)); $('next').hidden = from < 0 || nx < 0; $('next').classList.toggle('main', !$('next').hidden); $('play').classList.toggle('main', $('next').hidden); $('next').onclick = () => { choose(nx); $('next').hidden = true; $('play').classList.add('main'); $('play').focus({ preventScroll: true }); };
+  const nx = TALE.findIndex((_, i) => !isDone(i) && isOpen(i)); $('worldsT').textContent = nx < 0 ? 'L’isola ha ritrovato la voce' : 'Il filo di luce'; choose(from >= 0 ? from : nx < 0 ? 4 : nx); $('openAll').hidden = allOpen || TALE.every((_, i) => isOpen(i) && (!LEVELS[i] || isDone(i))); $('next').hidden = from < 0 || nx < 0; $('next').classList.toggle('main', !$('next').hidden); $('play').classList.toggle('main', $('next').hidden); $('next').onclick = () => { choose(nx); $('next').hidden = true; $('play').classList.add('main'); $('play').focus({ preventScroll: true }); };
   $($('next').hidden ? 'play' : 'next').focus({ preventScroll: true }); requestAnimationFrame(mapLoop);
 }
 let mapT = 0; function mapFrame(dt) { mapT += dt; TALE.forEach((_, i) => { if (isDone(i)) litM[i] = Math.min(1, litM[i] + dt / 2.6); }); drawMap(mapC, $('map').width, $('map').height, litM, sel, TALE.map((_, i) => isOpen(i)), reduce ? 0 : mapT); }
 let mapP = 0; function mapLoop(ts) { if ($('worlds').hidden) return; mapFrame(Math.min(.05, Math.max(0, (ts - mapP) / 1000))); mapP = ts; requestAnimationFrame(mapLoop); }
 $('play').onclick = () => play(sel); $('fresh').onclick = () => { Snd.start(); begin(null); };
 $('openAll').onclick = () => { allOpen = free.v = true; $('openAll').hidden = true; choose(sel); };
-$('back').onclick = () => title(); $('more').onclick = () => { const i = S.w || (S.zone ? 4 : 0), w = S.win; $('home2').onclick(); worlds(w ? i : -1); };
+$('back').onclick = () => title(); $('endMap').onclick = () => { const k = S.w, n = lvN; $('home2').onclick(); worlds(); choose(k, Math.min(n + 1, LEVELS[k].length)); };
+$('more').onclick = () => { if (LV.n) return play(S.w, lvN + 1); const i = S.w || (S.zone ? 4 : 0), w = S.win; $('home2').onclick(); worlds(w ? i : -1); };
 $('toMap').onclick = () => { $('home').onclick(); worlds(); };
 $('cont').onclick = () => { Snd.start(); begin(save); };
 $('demo').onclick = () => { Snd.start(); begin({ cp: 1, demo: true, got: [] }); heroKind === 3 ? say('Il laccio', LAZO(), 8) : say('Suona l’arpa', 'Raggiungila per sbloccare la scia-ponte.', 4); };
@@ -86,7 +99,7 @@ $('again').onclick = () => { if (!demo) try { localStorage.removeItem(KEY); } ca
 $('restart').onclick = () => { Snd.pause(false); $('again').onclick(); };
 // alla schermata iniziale: prima salva, così «Continua» riparte dall'ultima campana
 function title() {
-  $('cont').hidden = !save; setLand(0); S = newState(); S.x = S.px = LV.bells[3].x - 150; S.y = S.py = LV.bells[3].y; stage = .8;
+  $('cont').hidden = !save; S = newState(); setLand(0); fit(); S.x = S.px = LV.bells[3].x - 150; S.y = S.py = LV.bells[3].y; stage = .8;
   parts = []; waves = []; trail = []; lit.fill(0); flash = trauma = stop = 0; earInit = false; snap = true; mode = 'title'; portraits(); $('say').classList.remove('on'); clearInput(); show('title');
 }
 $('home').onclick = $('home2').onclick = () => { if (!demo && !S.win && S.cp >= 0) store(); Snd.pause(false); Snd.layer(0); title(); };
@@ -135,7 +148,12 @@ function events() {
     if (n === 'leaf') burst(LV.leaves[a].x + 52, LV.leaves[a].y + 8, 7, 90, S.w === 3 ? '#ffc1de' : '#f2d36b');
     if (n === 'spring') { const q = LV.worlds[S.w].cps[a]; wave(q.x + 46, q.y - 20, 420, 1, '#ffd38a', 7); burst(q.x + 46, q.y - 20, 30, 260, ['#ffd38a', '#fff3c4']); hud(); Snd.layer(a + 1); LV.worlds[S.w].chase && a === 3 ? say('Il bosco trattiene il fiato', 'Qualcosa ti ha sentito. Appena si muove, corri a destra.', 5) : say('La domus si accende', 'Se cadi, riparti da qui.', 3); }
     if (n === 'chase') { trauma = .9; beatT = 0; Snd.layer(3); say('Il Silenzio ti insegue!', 'Corri verso il cuore del bosco.', 3); }
-    if (n === 'heart') { const q = LV.worlds[S.w].heart, C = WOODS[S.w].mote; trauma = .7; flash = -1; done.add(S.w); Snd.layer(3); for (let i = 0; i < 5; i++) setTimeout(() => wave(q.x + 80, q.y - 170, 2200, 2.4, C[i % 3], 11), i * 380); burst(q.x + 80, q.y - 170, 90, 620, C); say('Il cuore del bosco batte di nuovo', '', 6); setTimeout(() => { if (S.win && S.w) { mode = 'end'; $('endT').textContent = 'Il bosco si è risvegliato'; $('stats').textContent = `${WOODS[S.w].name}. Tempo ${fmt(playT)}. Note raccolte: ${nGot} su ${nTot}. Cadute: ${falls}.`; $('epi').textContent = TALE[S.w || (S.zone ? 4 : 0)].post; show('end'); } }, 8000); }
+    if (n === 'heart') { const q = LV.worlds[S.w].heart, C = WOODS[S.w].mote; trauma = .7; flash = -1; done.add(S.w); if (lvN) lvs.add(S.w, lvN); Snd.layer(3); for (let i = 0; i < 5; i++) setTimeout(() => wave(q.x + 80, q.y - 170, 2200, 2.4, C[i % 3], 11), i * 380); burst(q.x + 80, q.y - 170, 90, 620, C); say('Il cuore del bosco batte di nuovo', '', 6); setTimeout(() => { if (S.win && S.w) { mode = 'end'; $('endT').textContent = 'Il bosco si è risvegliato'; $('stats').textContent = `${WOODS[S.w].name}. Tempo ${fmt(playT)}. Note raccolte: ${nGot} su ${nTot}. Cadute: ${falls}.`; $('epi').textContent = TALE[S.w || (S.zone ? 4 : 0)].post; show('end'); } }, 8000); }
+    if (n === 'grab') { const v = LV.vines[a]; wave(x, y - 30, 60, .3, '#e6f0a0', 4); burst(x, y - 30, 8, 120, ['#a9c95e', '#ffeeb0']); vineSw[a] = 0; heldV = a; }
+    if (n === 'letgo') { vineSw[heldV] = 1; burst(x, y - 30, 8, 150, ['#a9c95e', '#ffeeb0']); }
+    if (n === 'crack') { const e = LV.breaks[a], web = e.kind === 'web'; fell[a] = false; if (web) { Snd.play('web'); burst(e.x, y - 30, 24, 260, ['#ffffff', '#dff4ff']); wave(e.x, y - 30, 120, .4, '#eef3ff', 4); } else { trauma = Math.max(trauma, .45); stop = .05; for (let i = 0; i < 18; i++) P(e.x, y - 20 - Math.random() * 40, -e.s * 60 + (Math.random() - .5) * 360, -60 - Math.random() * 240, .7, 4 + Math.random() * 6, i % 2 ? '#d8cbb4' : '#8d7b6d', { sq: 1, g: 900 }); } }
+    if (n === 'splash') { for (let i = 0; i < 26; i++) P(x + (Math.random() - .5) * 40, y - 24, (Math.random() - .5) * 260, -140 - Math.random() * 320, .8, 5 + Math.random() * 6, i % 2 ? '#e8fff8' : WOODS[S.w].halo, { g: 900 }); wave(x, y - 26, 110, .5, '#e8fff8', 4); }
+    if (n === 'exit') { const k = S.w, m = lvN, L = LEVELS[k]; lvs.add(k, m); flash = -.6; Snd.layer(3); for (let i = 0; i < 4; i++) setTimeout(() => wave(x, y - 60, 700 + i * 260, 1.3, WOODS[k].mote[i % 3], 7), i * 170); burst(x, y - 60, 46, 420, WOODS[k].mote); setTimeout(() => { if (!S.win || lvN !== m || mode !== 'play') return; mode = 'end'; $('endT').textContent = L[m - 1].name; $('epi').textContent = `Livello ${m} di ${L.length} completato. Il prossimo è «${L[m].name}».`; $('stats').textContent = `Tempo ${fmt(playT)}. Note raccolte: ${nGot} su ${nTot}. Cadute: ${falls}.`; show('end'); }, 1700); }
     if (n === 'hook') { const h = LV.hooks[a]; wave(h.x, h.y, 70, .35, '#ffe2a0', 4); burst(h.x, h.y, 7, 120, ['#ffe2a0', '#fff']); A.sqv = -5; }
     if (n === 'unhook') wave(x, y - 16, 50, .3, '#ffe2a0', 3);
     if (n === 'pull') { wave(S.o.x, S.o.y - 30, 90, .4, '#ffe2a0', 5); trauma = Math.max(trauma, .2); }
@@ -150,7 +168,7 @@ function events() {
     if (n === 'pyre') { done.add(4); trauma = 1; flash = -1; ringK = 1; for (let i = 0; i < 5; i++) setTimeout(() => wave(LV.pyre.x, LV.pyre.y - 60, 2000, 2.2, i % 2 ? '#ffe2a0' : '#ff8a3c', 11), i * 380); burst(LV.pyre.x, LV.pyre.y - 40, 90, 620, ['#ff8a3c', '#ffe2a0', '#ff5a24']); Snd.layer(3); setTimeout(() => { if (S.win && S.zone) { mode = 'end'; $('stats').textContent = `Tempo ${fmt(playT)}. Cadute: ${falls}.`; $('endT').textContent = 'I Mamuthones danzano di nuovo'; $('epi').textContent = TALE[4].post; show('end'); } }, 7500); }
     if (n === 'bridge') { A.sqv = 8; strum = -1; wave(x, y, 150, .5, '#7fe9d8', 6); burst(x, y, 16, 210, ['#7fe9d8', '#ffe2a0', '#fff']); }
     if (n === 'harp') { store(); wave(x, y - 80, 900, 1.8, '#7fe9d8', 8); burst(x, y - 80, 44, 380, ['#7fe9d8', '#ffe2a0', '#fff']); flash = -.6; hud(); setTimeout(() => S.kind === 3 ? say('Il laccio', LAZO(), 8) : say('La scia-ponte', touch ? 'In aria tocca Scia: il percorso appena fatto diventa solido. Si ricarica quando tocchi terra.' : 'In aria premi ↓ o S: il percorso appena fatto diventa solido. Si ricarica quando tocchi terra.', 8), 700); }
-    if (n === 'chime') { wave(x, y - 60, 620, 1.1, '#9ff0e2', 5); burst(LV.chimes[a].x, LV.chimes[a].y - 84, 14, 170, ['#9ff0e2', '#fff']); chSw[a] = 1; if (a === 0 && !S.told) { S.told = 1; say('Una campanella!', 'Il suo suono rende solide le piattaforme d’eco, ma solo per pochi secondi.', 6); } }
+    if (n === 'chime') { wave(x, y - 60, 620, 1.1, '#9ff0e2', 5); burst(LV.chimes[a].x, LV.chimes[a].y - 84, 14, 170, ['#9ff0e2', '#fff']); chSw[a] = 1; if (a === 0 && !S.told) { S.told = 1; LV.n ? say('Un fiore-lanterna!', 'Finché risuona, i funghi a mensola ti reggono.', 5) : say('Una campanella!', 'Il suo suono rende solide le piattaforme d’eco, ma solo per pochi secondi.', 6); } }
     if (n === 'pop') { burst(a.x, a.y - 24, 26, 330, ['#ffd38a', '#ff8a5c', '#fff']); wave(a.x, a.y - 24, 130, .4, '#ffd38a', 6); stop = .06; trauma = Math.max(trauma, .4); }
     if (n === 'break') { for (let i = 0; i < 34; i++) P(177.5 * T, (22 + OY + Math.random() * 8) * T, 60 + Math.random() * 420, -240 + Math.random() * 300, .7 + Math.random() * .6, 4 + Math.random() * 9, i % 3 ? '#3a2350' : '#ff9ac0', { g: 900, sq: 1 }); stop = .09; trauma = .7; }
     if (n === 'hurt') { burst(x, y - 20, 18, 240, ['#ff5d6c', '#ffd9c0']); trauma = Math.max(trauma, .5); stop = Math.max(stop, .06); flash = .5; if (a !== 'foe' || S.hp <= 0) falls++; hud(); }
@@ -175,7 +193,7 @@ function camera(dt, x, y) {
   const e = r => 1 - Math.exp(-r * dt); cam.look += ((S.vx / K.run) * 95 + S.face * 30 + (S.esc ? 40 : 0) - cam.look) * e(2.2); cam.fx += (x - cam.fx) * e(9);
   if (S.ground || S.gliding || S.wall) cam.fy += (y - cam.fy) * e(5); const dz = 105; if (y < cam.fy - dz) cam.fy += (y + dz - cam.fy) * e(9); if (y > cam.fy + 40) cam.fy += (y - 40 - cam.fy) * e(14);
   cam.zoom += ((S.win ? .8 : S.hold > 0 ? 1.1 : S.esc ? .92 : 1) - cam.zoom) * e(S.win ? 1 : 2.4); if (snap) { cam.fx = x; cam.fy = y; cam.look = 0; }
-  const w = W / cam.zoom, h = H / cam.zoom; cam.w = w; cam.h = h; cam.x = clamp(cam.fx + cam.look - w * .46, S.w ? WX[S.w] * T + 40 : S.zone ? ZX : 0, (S.w ? WX[S.w + 1] - 1 : S.zone ? 450 : 322) * T - w); cam.y = Math.min(cam.fy - h * (S.win ? .72 : .6), SEA + 130 - h); snap = false;
+  const w = W / cam.zoom, h = H / cam.zoom; cam.w = w; cam.h = h; cam.x = clamp(cam.fx + cam.look - w * .46, LV.n ? 50 : S.w ? WX[S.w] * T + 40 : S.zone ? ZX : 0, (LV.n ? GW - 1.2 : S.w ? WX[S.w + 1] - 1 : S.zone ? 450 : 322) * T - w); cam.y = Math.min(cam.fy - h * (S.win ? .72 : .6), SEA + 130 - h); snap = false;
   if (mode === 'title') { cam.x = clamp(LV.bells[3].x - w * (W > H ? .7 : .5), 0, 322 * T - w * .82); cam.y = LV.bells[3].y - h * (W > H ? .84 : .62); }
   trauma = Math.max(0, trauma - dt * 1.3); if (opt.shake) { const k = trauma * trauma; cam.x += Math.sin(now * 51) * 11 * k; cam.y += Math.sin(now * 69) * 8 * k; }
 }
@@ -195,6 +213,7 @@ function frameDraw(dt, k) {
   const day = Wd ? (Wd === 2 ? .7 : 0) : Z ? 0 : clamp((stage - 1.8) / 1.2, 0, 1), world = () => c.setTransform(z, 0, 0, z, -cam.x * z, -cam.y * z), on = (a, m = 200) => a > cam.x - m && a < cam.x + Vw + m; world();
   // correnti d'aria
   for (const w of LV.drafts) if (on(w.x, 300)) { c.globalCompositeOperation = 'lighter'; c.globalAlpha = S.ab & 4 ? .3 : .08; c.drawImage(glow('#bef0e6'), w.x - w.w * .35, w.y - w.h * .2, w.w * 1.7, w.h * 1.4); c.strokeStyle = '#eafff8'; c.lineWidth = 2; for (let i = 0; i < 16; i++) { const u = (hash(i, 2) + t * (.16 + hash(i, 4) * .14)) % 1, yy = w.y + w.h * (1 - u), xx = w.x + w.w * (.12 + .76 * hash(i, 1)) + Math.sin(t * 2 + i) * 8; c.globalAlpha = Math.sin(u * Math.PI) * (S.ab & 4 ? .55 : .15); c.beginPath(); c.moveTo(xx, yy); c.quadraticCurveTo(xx + 9 * Math.sin(t + i), yy + 34, xx, yy + 72); c.stroke(); } c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; }
+  if (LV.dark) drawRoots(c, cam, Vw, Vh); for (const q of LV.water) if (q.x < cam.x + Vw + 40 && q.x + q.w > cam.x - 40) drawWater(c, q, t);
   drawTerrain(c, cam, Vw, Vh);
   const eb = S.who ? S.o : S, ex = lerp(eb.px, eb.x, k), ey = lerp(eb.py, eb.y, k), mb = S.duo ? S.who ? S : S.o : null; if (Z) zoneBack(c, t, dt); if (Wd) woodBack(c, Wd, t, dt, on);
   // muro incrinato
@@ -206,16 +225,17 @@ function frameDraw(dt, k) {
   // campanule: si aprono al passaggio di Eco
   for (let i = lower(flowers, cam.x - 40); i < flowers.length && flowers[i].x < cam.x + Vw + 40; i++) { const f = flowers[i]; if (!f.on && (Math.hypot(f.x - x, f.y - y) < 120 || wv.some(w => Math.hypot(f.x - w.x, f.y - w.y) < w.r))) f.on = true; if (f.on) f.o += (1 - f.o) * Math.min(1, dt * 3); const s = Math.sin(t * 1.4 + f.s) * 3, X = f.x + s, Y = f.y - f.h; c.strokeStyle = '#4b6b55'; c.lineWidth = 2; c.beginPath(); c.moveTo(f.x, f.y); c.quadraticCurveTo(f.x, Y - 4, X + 5, Y); c.stroke(); const o = f.o, w = 2.5 + o * 4.5; c.fillStyle = o > .1 ? PETAL[f.c] : '#6b5570'; c.beginPath(); c.moveTo(X + 3.5, Y); c.quadraticCurveTo(X + 5 - w * .7, Y + 5, X + 5 - w, Y + 9); c.lineTo(X + 5, Y + 7.5); c.lineTo(X + 5 + w, Y + 9); c.quadraticCurveTo(X + 5 + w * .7, Y + 5, X + 6.5, Y); c.fill(); if (o > .1) { c.globalCompositeOperation = 'lighter'; drawGlow(c, X + 5, Y + 7, 24, PETAL[f.c], o * .4); c.globalCompositeOperation = 'source-over'; } }
   // lanterne
-  c.globalCompositeOperation = 'lighter'; for (const l of lanterns) if (on(l[0] * T)) drawGlow(c, l[0] * T, (l[1] + OY) * T - 43, 130 + Math.sin(t * 7 + l[0]) * 5, '#ff9a4a', .5); for (const s of LV.spikes) if (on(s.x, 400)) for (let i = 0; i < s.w; i += 60) drawGlow(c, s.x + i + 30, s.y - 14, 70, '#ff4f8c', .2); c.globalCompositeOperation = 'source-over';
+  c.globalCompositeOperation = 'lighter'; if (!Wd) for (const l of lanterns) if (on(l[0] * T)) drawGlow(c, l[0] * T, (l[1] + OY) * T - 43, 130 + Math.sin(t * 7 + l[0]) * 5, '#ff9a4a', .5); for (const s of LV.spikes) if (on(s.x, 400)) for (let i = 0; i < s.w; i += 60) drawGlow(c, s.x + i + 30, s.y - 14, 70, '#ff4f8c', .2); c.globalCompositeOperation = 'source-over';
   if (on(LV.harp.x)) drawHarp(c, LV.harp.x, LV.harp.y, t, S.ab & 8);
   // campane
   LV.bells.forEach((b, i) => { const s = swing[i]; s.v += (-s.a * 26 / b.size - s.v * .42) * dt; s.a += s.v * dt; const L = S.bells >> i & 1; lit[i] += (L - lit[i]) * Math.min(1, dt * 1.6); if (!on(b.x, 500)) return; const Y = b.y - 196 * b.size; if (lit[i] > .02) { c.globalCompositeOperation = 'lighter'; drawGlow(c, b.x, Y + 60 * b.size, 260 * b.size, '#ffb35c', lit[i] * .55); c.globalCompositeOperation = 'source-over'; } else { c.globalCompositeOperation = 'lighter'; drawGlow(c, b.x, Y + 60 * b.size, 150 * b.size, '#b9a7ff', .16 + .08 * Math.sin(t * 2)); c.globalCompositeOperation = 'source-over'; } drawBell(c, b.x, Y, 104 * b.size, s.a, lit[i], t); });
   // campanelle e piattaforme d'eco
-  LV.chimes.forEach((h, i) => { if (!on(h.x)) return; chSw[i] *= Math.exp(-dt * 1.4); const act = S.ch[i] > 0, X = h.x + 26, Y = h.y; c.strokeStyle = '#5a3047'; c.lineWidth = 6; c.lineCap = 'round'; c.beginPath(); c.moveTo(X, Y + 4); c.lineTo(X, Y - 96); c.quadraticCurveTo(X, Y - 122, X - 26, Y - 118); c.stroke(); c.globalCompositeOperation = 'lighter'; drawGlow(c, h.x, Y - 90, act ? 120 : 70, '#7fe9d8', act ? .8 : .4 + .15 * Math.sin(t * 3)); c.globalCompositeOperation = 'source-over'; drawBell(c, h.x, Y - 112, 32, Math.sin(t * 11) * chSw[i] * .7 + Math.sin(t * 1.6) * .05, 1, t); });
-  LV.echoes.forEach((e, i) => { if (!on(e.x, 300)) return; const q = S.ch[e.c], act = q > 0, al = act ? (q < 1.6 ? .65 + .35 * Math.sin(t * 15) : 1) : .3 + day * .3, m = e.x + e.w / 2; c.save(); c.globalAlpha = al; if (act) { const g = c.createLinearGradient(0, e.y, 0, e.y + 26); g.addColorStop(0, '#f2fffb'); g.addColorStop(.25, '#7fe9d8'); g.addColorStop(1, 'rgba(70,170,170,0)'); c.fillStyle = g; c.beginPath(); c.moveTo(e.x, e.y); c.lineTo(e.x + e.w, e.y); c.quadraticCurveTo(m, e.y + 44, e.x, e.y); c.fill(); c.globalCompositeOperation = 'lighter'; drawGlow(c, m, e.y + 6, e.w * .8, '#4fd8c6', .4 * al); } c.globalAlpha = al; c.strokeStyle = act ? '#c9fff4' : day > .5 ? '#1f6f78' : '#a9e8e0'; c.lineWidth = act ? 2.5 : 1.8; if (!act) c.setLineDash([5, 8]); for (let n = 0; n < 3; n++) { c.beginPath(); c.ellipse(m, e.y, e.w * .5 * (1 - n * .24), 17 * (1 - n * .24) + Math.sin(t * 3 + n) * 2, 0, 0, Math.PI); c.stroke(); } c.beginPath(); c.moveTo(e.x, e.y); c.lineTo(e.x + e.w, e.y); c.stroke(); c.restore(); });
+  if (!LV.n) LV.chimes.forEach((h, i) => { if (!on(h.x)) return; chSw[i] *= Math.exp(-dt * 1.4); const act = S.ch[i] > 0, X = h.x + 26, Y = h.y; c.strokeStyle = '#5a3047'; c.lineWidth = 6; c.lineCap = 'round'; c.beginPath(); c.moveTo(X, Y + 4); c.lineTo(X, Y - 96); c.quadraticCurveTo(X, Y - 122, X - 26, Y - 118); c.stroke(); c.globalCompositeOperation = 'lighter'; drawGlow(c, h.x, Y - 90, act ? 120 : 70, '#7fe9d8', act ? .8 : .4 + .15 * Math.sin(t * 3)); c.globalCompositeOperation = 'source-over'; drawBell(c, h.x, Y - 112, 32, Math.sin(t * 11) * chSw[i] * .7 + Math.sin(t * 1.6) * .05, 1, t); });
+  if (!LV.n) LV.echoes.forEach((e, i) => { if (!on(e.x, 300)) return; const q = S.ch[e.c], act = q > 0, al = act ? (q < 1.6 ? .65 + .35 * Math.sin(t * 15) : 1) : .3 + day * .3, m = e.x + e.w / 2; c.save(); c.globalAlpha = al; if (act) { const g = c.createLinearGradient(0, e.y, 0, e.y + 26); g.addColorStop(0, '#f2fffb'); g.addColorStop(.25, '#7fe9d8'); g.addColorStop(1, 'rgba(70,170,170,0)'); c.fillStyle = g; c.beginPath(); c.moveTo(e.x, e.y); c.lineTo(e.x + e.w, e.y); c.quadraticCurveTo(m, e.y + 44, e.x, e.y); c.fill(); c.globalCompositeOperation = 'lighter'; drawGlow(c, m, e.y + 6, e.w * .8, '#4fd8c6', .4 * al); } c.globalAlpha = al; c.strokeStyle = act ? '#c9fff4' : day > .5 ? '#1f6f78' : '#a9e8e0'; c.lineWidth = act ? 2.5 : 1.8; if (!act) c.setLineDash([5, 8]); for (let n = 0; n < 3; n++) { c.beginPath(); c.ellipse(m, e.y, e.w * .5 * (1 - n * .24), 17 * (1 - n * .24) + Math.sin(t * 3 + n) * 2, 0, 0, Math.PI); c.stroke(); } c.beginPath(); c.moveTo(e.x, e.y); c.lineTo(e.x + e.w, e.y); c.stroke(); c.restore(); });
   // note
   for (let i = 0; i < got.length; i++) if (!got[i]) { const n = LV.notes[i]; if (!on(n.x, 40)) continue; const Y = n.y + Math.sin(t * 2.6 + i) * 4; drawGlow(c, n.x, Y, 34, '#6b2a4a', day * .8); c.globalCompositeOperation = 'lighter'; drawGlow(c, n.x, Y, 26, '#ffc860', .75); c.globalCompositeOperation = 'source-over'; c.fillStyle = '#fff6dc'; c.beginPath(); c.ellipse(n.x - 2, Y + 4, 4.6, 3.5, -.4, 0, TAU); c.fill(); c.strokeStyle = '#fff6dc'; c.lineWidth = 1.8; c.beginPath(); c.moveTo(n.x + 2, Y + 3); c.lineTo(n.x + 2, Y - 9); c.quadraticCurveTo(n.x + 4, Y - 5, n.x + 8, Y - 4); c.stroke(); }
   LV.foes.forEach((f, i) => { if (S.foeDead >> i & 1 || !on(f.x, 260)) return; const p = foePos(f, S.t); drawFoe(c, p.x, p.y, t, i); });
+  LV.hollows.forEach((h, i) => { const inside = x > h.x - 4 && x < h.x + h.w + 4 && y > h.y + 6 && y < h.y + h.h + 40; inTree[i] += ((inside ? 1 : 0) - inTree[i]) * Math.min(1, dt * 5); if (inTree[i] < .985 && h.x - TM < cam.x + Vw && h.x + h.w + TM > cam.x) treeFront(c, h, 1 - inTree[i], t); });
   // scia dello scatto, eroe
   if (dt) {
     const q = trail[trail.length - 1], d = q ? Math.hypot(ex - q.x, ey - 17 - q.y) : 0; if (d > 160 || S.dead > 0) trail = [];
@@ -252,8 +272,8 @@ function frameDraw(dt, k) {
   if (S.tide) { c.save(); for (let r = 0; r < 3; r++) { c.fillStyle = ['rgba(60,24,86,.55)', 'rgba(32,12,56,.8)', '#0c0619'][r]; c.beginPath(); c.moveTo(cam.x, cam.y + Vh + 20); for (let a = cam.x - 20; a <= cam.x + Vw + 20; a += 18) c.lineTo(a, S.tide - 34 + r * 20 + Math.sin(a * .02 + t * (2 + r)) * 9 + Math.sin(a * .051 - t * 3 + r) * 6); c.lineTo(cam.x + Vw + 20, cam.y + Vh + 20); c.fill(); } for (let i = 0; i < 9; i++) { const X = 275 * T + i * 150 + Math.sin(t + i) * 30, Y = S.tide + 34 + Math.sin(t * 1.4 + i * 2) * 14; c.fillStyle = '#d9cbe2'; c.globalAlpha = .8; c.beginPath(); c.ellipse(X, Y, 10, 13, Math.sin(t + i) * .3, 0, TAU); c.fill(); c.fillStyle = '#0c0619'; c.beginPath(); c.ellipse(X - 4, Y - 2, 2, 4, 0, 0, TAU); c.ellipse(X + 4, Y - 2, 2, 4, 0, 0, TAU); c.fill(); } c.restore(); }
   c.setTransform(z, 0, 0, z, 0, 0); drawSea(c, Vw, Vh, cam, Pl, t);
   // buio nella gola, con la luce di Eco
-  const inC = x > 155 * T && x < 194 * T && y > 26 * T ? 1 : 0; caveK += (inC - caveK) * Math.min(1, dt * 2.5);
-  if (caveK > .02) { const q = dark.width / Vw; dx.setTransform(1, 0, 0, 1, 0, 0); dx.globalCompositeOperation = 'copy'; dx.fillStyle = `rgba(12,6,28,${caveK * .72})`; dx.fillRect(0, 0, dark.width, dark.height); dx.globalCompositeOperation = 'destination-out'; dx.setTransform(q, 0, 0, q, -cam.x * q, -cam.y * q); drawGlow(dx, x, y - 24, 390, '#ffffff', 1); drawGlow(dx, x, y - 24, 230, '#ffffff', .8); for (const l of lanterns) if (on(l[0] * T, 300)) drawGlow(dx, l[0] * T, (l[1] + OY) * T - 43, 230, '#ffffff', 1); for (const s of LV.spikes) if (on(s.x, 400)) for (let i = 0; i < s.w; i += 70) drawGlow(dx, s.x + i + 30, s.y - 14, 100, '#ffffff', .7); LV.foes.forEach((f, i) => { if (!(S.foeDead >> i & 1)) { const p = foePos(f, S.t); drawGlow(dx, p.x, p.y - 24, 90, '#ffffff', .7); } }); if (!S.broke) drawGlow(dx, 177.5 * T, (26 + OY) * T, 200, '#ffffff', .8); c.drawImage(dark, 0, 0, Vw, Vh); }
+  const inC = LV.n ? (LV.dark && y > (22 + OY) * T ? 1 : 0) : !Wd && x > 155 * T && x < 194 * T && y > 26 * T ? 1 : 0; caveK += (inC - caveK) * Math.min(1, dt * 2.5);
+  if (caveK > .02) { const q = dark.width / Vw; dx.setTransform(1, 0, 0, 1, 0, 0); dx.globalCompositeOperation = 'copy'; dx.fillStyle = `rgba(12,6,28,${caveK * (LV.n ? .56 : .72)})`; dx.fillRect(0, 0, dark.width, dark.height); dx.globalCompositeOperation = 'destination-out'; dx.setTransform(q, 0, 0, q, -cam.x * q, -cam.y * q); drawGlow(dx, x, y - 24, 390, '#ffffff', 1); drawGlow(dx, x, y - 24, 230, '#ffffff', .8); if (!Wd) for (const l of lanterns) if (on(l[0] * T, 300)) drawGlow(dx, l[0] * T, (l[1] + OY) * T - 43, 230, '#ffffff', 1); if (Wd) { const w = LV.worlds[Wd]; drawGlow(dx, w.exit.x, w.exit.y - 60, 330, '#ffffff', 1); w.cps.forEach((p, i) => drawGlow(dx, p.x + 46, p.y - 20, 130 + 150 * springK[i], '#ffffff', .8)); for (const v of LV.vines) drawGlow(dx, v.x, v.y + v.len, 120, '#ffffff', .8); for (const b of LV.breaks) drawGlow(dx, b.x, b.y - 50, 130, '#ffffff', .7); for (let i = 0; i < got.length; i++) if (!got[i] && on(LV.notes[i].x, 60)) drawGlow(dx, LV.notes[i].x, LV.notes[i].y, 62, '#ffffff', .8); for (const q of LV.water) for (let a = 60; a < q.w; a += 130) drawGlow(dx, q.x + a, q.y + 10, 120, '#ffffff', .35); } for (const s of LV.spikes) if (on(s.x, 400)) for (let i = 0; i < s.w; i += 70) drawGlow(dx, s.x + i + 30, s.y - 14, 100, '#ffffff', .7); LV.foes.forEach((f, i) => { if (!(S.foeDead >> i & 1)) { const p = foePos(f, S.t); drawGlow(dx, p.x, p.y - 24, 90, '#ffffff', .7); } }); if (!S.broke) drawGlow(dx, 177.5 * T, (26 + OY) * T, 200, '#ffffff', .8); c.drawImage(dark, 0, 0, Vw, Vh); }
   c.setTransform(1, 0, 0, 1, 0, 0);
   if (Wd) {                                // rami e felci in primo piano, poi lucciole o petali
     c.setTransform(view, 0, 0, view, 0, 0); const F = bakeWood(Wd, 4, .5), o = -((cam.x * 1.28) % FP + FP) % FP, d = clamp((cam.y - 800) * .06, -26, 26); c.globalAlpha = .92;
@@ -277,7 +297,14 @@ function woodBack(c, k, t, dt, on) {
   const w = LV.worlds[k]; w.cps.forEach((p, i) => { springK[i] += ((S.fire >= i ? 1 : 0) - springK[i]) * Math.min(1, dt * 3); if (on(p.x)) drawSpring(c, p, springK[i], t, k); });
   LV.shrooms.forEach((m, i) => { shSq[i] *= Math.exp(-5 * dt); if (on(m.x)) drawShroom(c, m, shSq[i] * Math.cos((1 - shSq[i]) * 9), t, k); });
   LV.leaves.forEach((e, i) => { if (on(e.x)) drawLeaf(c, e, S.t - S.lf[i], t, k); }); LV.seeds.forEach((m, i) => { if (on(m.x)) drawSeed(c, m, S.t - S.sd[i] > 2.4, t); });
-  if (on(w.heart.x, 900)) drawHeart(c, k, w.heart, dawn, t);
+  if (w.heart && on(w.heart.x, 900)) drawHeart(c, k, w.heart, dawn, t);
+  if (!LV.n) return; const held = i => S.vn === i && !(S.dead > 0), a01 = acc / DT, hx = lerp(S.px, S.x, a01), hy = lerp(S.py, S.y, a01) - 34;
+  exitK += ((Math.hypot(S.x - w.exit.x, S.y - w.exit.y) < 230 || S.win ? 1 : 0) - exitK) * Math.min(1, dt * 3); if (on(w.exit.x)) drawExit(c, w.exit, exitK, t);
+  LV.echoes.forEach((e, i) => { if (on(e.x)) drawShelf(c, e, S.ch[e.c], t); }); LV.chimes.forEach((h, i) => { chSw[i] *= Math.exp(-dt * 1.6); if (on(h.x)) drawBud(c, h, Math.max(0, S.ch[i]) / K.chime, t, chSw[i]); });
+  LV.birds.forEach((p, i) => { if (flock[i] >= 0) { flock[i] += dt; if (flock[i] > 14 && !on(p.x, 300)) flock[i] = -1; } else if (dt && Math.abs(S.x - p.x) < 120 && Math.abs(S.y - p.y) < 90) { flock[i] = 0; Snd.play('birds'); } if (on(p.x, 900)) drawFlock(c, p, flock[i], t, i); });
+  LV.breaks.forEach((e, i) => { if (!on(e.x, 560)) return; const a = downAt(S, i), up = a < 0 || a > 1e6; if (e.kind === 'web') drawWeb(c, e, a, t); else { drawTrunk(c, e, a, t); if (!up && a > .5 && !fell[i]) { fell[i] = true; if (a < 2) { trauma = Math.max(trauma, .5); Snd.play('thud'); for (let q = 0; q < 26; q++) P(e.x + e.s * e.h * Math.random(), e.y - 2, (Math.random() - .5) * 200, -30 - Math.random() * 110, .7, 8 + Math.random() * 10, '#d9c6a0', { soft: 1, a: .4 }); } } } });
+  LV.logs.forEach((e, i) => { logDip[i] += ((S.on === i ? 1 : 0) - logDip[i]) * Math.min(1, dt * 6); if (on(e.x, e.w + e.ax + 200)) drawLog(c, e, i, S.t, logDip[i]); });
+  LV.vines.forEach((v, i) => { vineSw[i] *= Math.exp(-dt * 1.3); if (on(v.x, 300)) held(i) ? drawVine(c, v, t, 0, hx, hy) : drawVine(c, v, t, vineSw[i]); });
 }
 let gust = 0, drift = 0;
 const DANCE = [426.6, 428.6, 430.6, 439.2, 441.2, 443.2];
@@ -292,7 +319,7 @@ function zoneBack(c, t, dt) {              // falò, muri, piastra, cancello, st
   if (S.win && dt) { const b = Math.floor(t * 5.2 / TAU); if (b !== danceB) { danceB = b; Snd.play('ring', .5); } if (Math.random() < .7) P(LV.pyre.x + (Math.random() - .5) * 90, Y - 80, (Math.random() - .5) * 60, -120 - Math.random() * 150, 1.4, 3 + Math.random() * 3, '#ffb35c'); }
   drawFire(c, LV.pyre.x, LV.pyre.y, 2.5, t, clamp(dawn * 5, 0, 1)); if (!S.duo) { drawGlow(c, LV.mam.x, LV.mam.y - 36, 110, '#8fb0ff', .3 + .1 * Math.sin(t * 2)); drawMam(c, LV.mam.x, LV.mam.y, { vx: 0, ground: true, dash: 0, face: -1 }, AM, t, { stone: true }); }
 }
-let gateK = 0, danceB = 0; const DA = DANCE.map(() => ({ phase: 0, sq: 0 }));
+let gateK = 0, danceB = 0, heldV = 0; const DA = DANCE.map(() => ({ phase: 0, sq: 0 }));
 const lower = (a, x) => { let l = 0, h = a.length; while (l < h) { const m = l + h >> 1; a[m].x < x ? l = m + 1 : h = m; } return l; };
 
 // ---------- ciclo ----------

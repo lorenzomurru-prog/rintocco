@@ -26,8 +26,9 @@ button:hover{background:#3b2050}button:focus-visible,input:focus-visible{outline
 .trip{display:grid;grid-template-columns:auto minmax(0,1fr);gap:clamp(24px,5vw,72px);align-items:center}.isle{position:relative;height:min(78vh,860px);aspect-ratio:600/1020}#map{width:100%;height:100%;display:block}
 #nodes button{position:absolute;width:48px;height:48px;min-height:0;padding:0;margin:-24px 0 0 -24px;border:0;border-radius:50%;background:none}#nodes span{position:absolute;left:50px;top:12px;white-space:nowrap;font-size:16px;text-shadow:0 0 6px #0d1030,0 0 6px #0d1030,0 1px 3px #0d1030;pointer-events:none}#nodes .shut span{color:#b9b5dc;font-weight:500}
 .leaf{max-width:520px}#view{width:100%;height:min(33vh,290px);object-fit:cover;display:block;border-radius:16px;background:#141033;margin-bottom:16px}h3{font:400 38px/1.05 Forum,Georgia,serif;margin:0}.leaf p{margin:8px 0 0}#wPlace{color:var(--gold);font-weight:700;margin-top:4px}#wTale{font-size:20px;min-height:4.4em}#wHow{color:#d9cfe0;min-height:1.45em}.leaf .row{margin-top:18px}
+#levels{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px;margin-top:14px}#levels button{padding:0;min-height:46px;border-radius:14px;border-color:#ffe7c855;font-variant-numeric:tabular-nums}#levels .ok{background:#7a5a2c;border-color:var(--gold)}#levels [aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:#2a0f1c}#wHow b{color:var(--ink)}.many #view{height:min(27vh,230px)}.many #wTale{font-size:18px;min-height:0}
 button:disabled{opacity:.55;cursor:default}#openAll{border-color:transparent;background:none;padding-left:0;font-weight:500;text-decoration:underline;margin-top:8px}
-@media(max-width:760px){.trip{grid-template-columns:1fr;justify-items:center;gap:14px}.isle{height:min(52vh,430px)}#nodes span,#view{display:none}h2{font-size:36px}h3{font-size:32px}#wTale{font-size:18px}.leaf{width:100%}}
+@media(max-width:760px){.trip{grid-template-columns:1fr;justify-items:center;gap:14px}.isle{height:min(52vh,430px)}#nodes span,#view{display:none}h2{font-size:36px}h3{font-size:32px}#wTale{font-size:18px}.leaf{width:100%}.many .isle{height:min(40vh,340px)}.leaf .row{position:sticky;bottom:0;padding:14px 0 12px;margin-top:4px;background:linear-gradient(#0d103000,#0d1030 35%)}#levels{grid-template-columns:repeat(5,minmax(0,1fr))}}
 @media(max-height:480px){.isle{height:calc(100vh - 110px)}#view{display:none}#wTale{font-size:17px;min-height:0}h2{font-size:32px}h3{font-size:28px}#nodes span{display:none}}
 .row{display:flex;flex-wrap:wrap;gap:12px}
 dl{display:flex;flex-wrap:wrap;gap:8px 28px;margin:24px 0 0;font-size:16px}dl div{display:flex;gap:8px}dt{font-weight:700;color:var(--gold)}dd{margin:0}
@@ -74,8 +75,8 @@ label{display:flex;align-items:center;justify-content:space-between;gap:16px;min
   <div class="top"><h2 id="worldsT">Il filo di luce</h2><button id="back">Indietro</button></div>
   <div class="trip">
     <div class="isle"><canvas id="map" width="600" height="1020" role="img" aria-label="Mappa della Sardegna con le cinque tappe"></canvas><div id="nodes"></div></div>
-    <div class="leaf"><canvas id="view" width="640" height="360" aria-hidden="true"></canvas><h3 id="wName"></h3><p id="wPlace"></p><p id="wTale" aria-live="polite"></p><p id="wHow"></p>
-      <div class="row"><button id="play" class="main">Parti</button><button id="next" hidden>Prossima tappa</button><button id="fresh" hidden>Ricomincia da capo</button></div><button id="openAll">Apri tutti i mondi</button></div>
+    <div class="leaf"><canvas id="view" width="640" height="360" aria-hidden="true"></canvas><h3 id="wName"></h3><p id="wPlace"></p><p id="wTale" aria-live="polite"></p><div id="levels" role="group" aria-label="Livelli" hidden></div><p id="wHow" aria-live="polite"></p>
+      <div class="row"><button id="play" class="main">Parti</button><button id="next" hidden>Prossima tappa</button><button id="fresh" hidden>Ricomincia da capo</button></div><button id="openAll">Apri tutti i mondi e i livelli</button></div>
   </div>
 </div></section>
 <section id="pause" hidden><div class="box">
@@ -86,8 +87,8 @@ label{display:flex;align-items:center;justify-content:space-between;gap:16px;min
   <label for="shake">Vibrazione dello schermo<input id="shake" type="checkbox"></label>
 </div></section>
 <section id="end" hidden><div class="box">
-  <h2 id="endT">Il mondo ha ritrovato la voce</h2><p id="epi"></p><p id="stats"></p><div class="row"><button id="more" class="main">Continua il viaggio</button><button id="again">Gioca ancora</button><button id="home2">Torna alla home</button></div>
+  <h2 id="endT">Il mondo ha ritrovato la voce</h2><p id="epi"></p><p id="stats"></p><div class="row"><button id="more" class="main">Continua il viaggio</button><button id="again">Gioca ancora</button><button id="endMap" hidden>Torna alla mappa</button><button id="home2">Torna alla home</button></div>
 </div></section>
-<script src="sim.js"></script><script src="forest.js"></script><script src="art.js"></script><script src="map.js"></script><script src="audio.js"></script><script src="main.js"></script>
+<script src="levels.js"></script><script src="sim.js"></script><script src="forest.js"></script><script src="art.js"></script><script src="living.js"></script><script src="map.js"></script><script src="audio.js"></script><script src="main.js"></script>
 </body>
 </html>

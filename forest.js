@@ -42,9 +42,9 @@ function domus(x, X, Y, s, rock, warm = '#ffc46a') {
   const g = x.createLinearGradient(0, Y - s * .7, 0, Y); g.addColorStop(0, '#fff3c4'); g.addColorStop(1, warm); x.fillStyle = g; x.fillRect(X - s * .22, Y - s * .62, s * .44, s * .62 + 3); x.strokeStyle = css(mix(rock, [0, 0, 0], .3)); x.lineWidth = s * .035; x.beginPath(); for (const d of [-1, 1]) { x.moveTo(X, Y - s * 1.02); x.quadraticCurveTo(X + d * s * .3, Y - s * 1.35, X + d * s * .42, Y - s * 1.12); } x.stroke();
 }
 
-const woodCache = new Map();
+const woodCache = new Map(); let woodMood = 0;
 function bakeWood(k, i, sc) {              // i = 0 (lontano) … 3 (vicino), 4 = primo piano
-  const id = k + '_' + i + '_' + sc; if (woodCache.has(id)) return woodCache.get(id);
+  const id = k + '_' + woodMood + '_' + i + '_' + sc; if (woodCache.has(id)) return woodCache.get(id);
   const V = WOODS[k], ss = i === 4 ? .13 : sc; let cv = mkCanvas(FP * ss, FH * ss); const x = cv.getContext('2d'), fog = hex(V.fog), dark = hex(V.dark), dep = [.16, .36, .62, .88, 1][i], LF = H3(V.leaf), BK = H3(V.bark), leaf = LF.map(c => mix(fog, c, Math.min(1, dep * 1.12))), bark = BK.map(c => mix(fog, c, Math.min(1, dep * 1.08))); x.scale(ss, ss);
   const ph = [hash(k, i) * 9, hash(i, k + 3) * 9], base = [830, 880, 925, 985][i], amp = [90, 70, 46, 30][i], gy = X => { const u = X / FP * TAU; return base - amp * (.5 * Math.sin(u * 2 + ph[0]) + .35 * Math.sin(u * 5 + ph[1])); };
   // ogni elemento vicino al bordo è ripetuto dall'altra parte, così la tela si ripete senza giunture
@@ -80,7 +80,7 @@ function bakeWood(k, i, sc) {              // i = 0 (lontano) … 3 (vicino), 4 
   if (i === 4) for (const z of [.26, .5]) { const v = mkCanvas(FP * z, FH * z), q = v.getContext('2d'); q.imageSmoothingEnabled = true; q.imageSmoothingQuality = 'high'; q.drawImage(cv, 0, 0, v.width, v.height); cv = v; }   // sfocatura senza filtri (Safari non li ha)
   woodCache.set(id, cv); return cv;
 }
-const freeWoods = k => { for (const id of [...woodCache.keys()]) if (+id[0] !== k) woodCache.delete(id); };
+const freeWoods = k => { for (const id of [...woodCache.keys()]) if (!id.startsWith(k + '_' + woodMood + '_')) woodCache.delete(id); };
 
 function drawPlane(c, W, H, cam, k, i, sc, par) {
   const cv = bakeWood(k, i, sc), oy = H * .5 - 705 - (cam.y - 800) * par * .55, ox = -((cam.x * par + i * 830) % FP + FP) % FP;
@@ -96,7 +96,7 @@ function drawForest(c, W, H, cam, k, dawn, t, sc = .72) {
   const V = WOODS[k], m = n => mix(hex(V[n]), hex(V.win[n]), dawn), fog = mix(hex(V.fog), m('low'), dawn * .5);
   let g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, css(m('top'))); g.addColorStop(.48, css(m('mid'))); g.addColorStop(.82, css(m('low'))); c.fillStyle = g; c.fillRect(0, 0, W, H);
   if (V.stars) { c.fillStyle = '#fff'; for (const s of stars) { c.globalAlpha = (1 - dawn * .7) * (.35 + .35 * Math.sin(t * 1.3 + s[3])); c.fillRect(s[0] * W, s[1] * H, s[2], s[2]); } c.globalAlpha = 1; }
-  const sx = W * V.at[0] - (cam.x - WX[k] * T) * .014, sy = H * V.at[1] - (cam.y - 800) * .03, sr = H * V.at[2];
+  const sx = W * V.at[0] - (cam.x - (LV.n ? 0 : WX[k] * T)) * .014, sy = H * V.at[1] - (cam.y - 800) * .03, sr = H * V.at[2];
   c.globalCompositeOperation = 'lighter'; drawGlow(c, sx, sy, H * 1.05, V.halo, .55 + dawn * .2); drawGlow(c, sx, sy, sr * 3.4, V.sun, .55); c.globalCompositeOperation = 'source-over';
   c.fillStyle = V.sun; c.beginPath(); c.arc(sx, sy, sr, 0, TAU); c.fill(); if (k === 3) { c.save(); c.clip(); c.fillStyle = 'rgba(214,150,214,.3)'; for (const [a, b, q] of [[-.35, -.2, .26], [.25, .3, .32], [.3, -.42, .16], [-.2, .5, .18]]) { c.beginPath(); c.arc(sx + a * sr, sy + b * sr, q * sr, 0, TAU); c.fill(); } c.restore(); }
   const cl = cloudSprite(fog), PAR = [.05, .12, .22, .4];
@@ -138,7 +138,7 @@ function drawSeed(c, m, ready, t) {
   c.globalCompositeOperation = 'lighter'; drawGlow(c, m.x, y, 78, '#ff9fe0', .7); drawGlow(c, m.x, y, 30, '#ffffff', .8); c.globalCompositeOperation = 'source-over'; c.save(); c.translate(m.x, y); c.rotate(t * .8); for (let i = 0; i < 6; i++) { c.rotate(TAU / 6); c.fillStyle = i % 2 ? '#ffd6ef' : '#ffffff'; c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(7, -8, 0, -18); c.quadraticCurveTo(-7, -8, 0, 0); c.fill(); } c.fillStyle = '#ffd36e'; c.beginPath(); c.arc(0, 0, 4.5, 0, TAU); c.fill(); c.restore();
 }
 function drawSpring(c, p, on, t, k) {      // il punto di riposo: una domus che si accende
-  domus(c, p.x + 46, p.y, 40, hex(k === 1 ? '#2a5e68' : k === 2 ? '#8a7358' : '#6b4a86'), on > .5 ? '#ffc46a' : '#8a6a5a'); if (on > .02) { c.globalCompositeOperation = 'lighter'; drawGlow(c, p.x + 46, p.y - 14, 130 + Math.sin(t * 6) * 5, '#ffb45c', .7 * on); c.globalCompositeOperation = 'source-over'; }
+  domus(c, p.x + 46, p.y, 40, woodMood ? mix(hex(WOODS[k].bark[1]), [255, 255, 255], .12) : hex(k === 1 ? '#2a5e68' : k === 2 ? '#8a7358' : '#6b4a86'), on > .5 ? '#ffc46a' : '#8a6a5a'); if (on > .02) { c.globalCompositeOperation = 'lighter'; drawGlow(c, p.x + 46, p.y - 14, 130 + Math.sin(t * 6) * 5, '#ffb45c', .7 * on); c.globalCompositeOperation = 'source-over'; }
 }
 function heartTree(x, k, X, Y) {           // il grande albero in fondo al bosco (dipinto nel terreno)
   const V = WOODS[k], r = rng(k * 71), LF = H3(V.leaf), tips = trunk(x, r, X + 95, Y + 6, 560, 92, H3(V.bark), -.05, 6, k === 2 && hex('#8d8570'));
