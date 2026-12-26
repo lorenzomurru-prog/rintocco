@@ -28,7 +28,7 @@ Si scelgono da una mappa della Sardegna: ogni mondo completato riaccende la sua 
 | **Il bosco delle janas** | dieci livelli tra tronchi, liane e alberi cavi; nel finale il Silenzio ti insegue |
 | **La sughereta d'oro** | dieci livelli tra zattere, mulini, raggi di sole e cascate, anche in groppa a un cinghiale |
 | **Il lago della luna** | dieci livelli tra barche di giunchi, maree, bolle e un pozzo sacro, anche in volo su un fenicottero |
-| **La notte dei fuochi** | inverno tra i nuraghi, in coppia con il grande Mamuthone |
+| **La notte dei fuochi** | dieci livelli tra neve, ghiaccio, falò e campanacci; nel finale si gioca in coppia con il grande Mamuthone |
 
 ### I livelli del bosco delle janas
 
@@ -48,6 +48,12 @@ La riva, Is fassonis, I muggini, Le bolle, La marea, I giunchi, Il pozzo sacro, 
 
 Is fassonis sono le barche di giunchi degli stagni di Oristano: vanno dalla parte in cui ti sporgi e, lasciate sole, tornano a riva. I muggini saltano fuori dall'acqua e ci si rimbalza sopra; le bolle portano in alto finché non si preme Salto; l'acqua sale e scende con la luna; i giunchi si piegano sotto il peso e poi lanciano. Il pozzo sacro si ispira a quello di Santa Cristina: dentro è buio e la luce della luna, dove cade, regge chi ci salta sopra.
 
+### I livelli della notte dei fuochi
+
+La prima neve, La brace, La discesa, I ghiaccioli, I falò spenti, I campanacci, La sfilata, La fuga sui tetti, La grande notte, Il grande falò.
+
+A Mamoiada i Mamuthones escono la prima volta a gennaio, per i fuochi di Sant'Antonio. Qui la brace presa da un fuoco si porta in mano per qualche secondo: scioglie i muri di ghiaccio e accende le pire, e l'aria calda porta su chi plana. Sul ghiaccio si scivola, lungo le discese di neve si prende velocità, i ghiaccioli tremano e poi cadono, le lastre grandi restano a galla. I campanacci dondolano come altalene e sulle spalle dei giganti in sfilata si attraversano le spine.
+
 ## Personaggi
 
 | | Mossa |
@@ -57,7 +63,7 @@ Is fassonis sono le barche di giunchi degli stagni di Oristano: vanno dalla part
 | **Mamuthone** | carica più lunga; da terra i campanacci scacciano i Silenzi vicini; doppio salto più basso |
 | **Issohadore** | laccio: dondola agli anelli e tira a sé il grande Mamuthone; non ha la scia-ponte |
 
-Nella zona «La notte dei fuochi» il personaggio scelto fa coppia con il **grande Mamuthone**, che spezza i muri, resiste al vento e suona i campanacci.
+Nell'ultimo livello della notte dei fuochi il personaggio scelto fa coppia con il **grande Mamuthone**, che spezza i muri, resiste al vento e suona i campanacci.
 
 ## Comandi
 
@@ -79,7 +85,8 @@ Funziona anche con gamepad e comandi a schermo su telefono.
 - `living.js`: tronchi, liane, alberi cavi, acqua e altre cose con cui si gioca
 - `sughereta.js`: zattere, mulini, raggi di sole, cascate, pecore e cinghiale
 - `lago.js`: foglie di loto, barche di giunchi, muggini, bolle, giunchi, fenicotteri e pozzo sacro
-- `forest.js`: paesaggi dei boschi fatati
+- `mamoiada.js`: neve, ghiaccio, bracieri, pire, campanacci e giganti in sfilata
+- `forest.js`: paesaggi dei boschi fatati e del paese innevato
 - `art.js`: disegno procedurale
 - `map.js`: mappa dell'isola e racconto
 - `sw.js`, `manifest.json`: installazione e gioco senza rete

@@ -189,8 +189,8 @@ const makeGrass = () => {
  for (let i = 2; i < GW - 2; i++) for (let j = 1; j < GH; j++) {
   if (!solidT(i, j) || solidT(i, j - 1)) continue;
   const y = j * T, cave = !LV.n && i >= 154 && i < 196 && j > 24, x0 = i * T;
-  if (LV.spikes.some(s => x0 >= s.x - 2 && x0 < s.x + s.w && Math.abs(y - s.y) < 5)) continue;
-  for (let n = 0; n < 7; n++) { const h = hash(x0 + n, y); blades.push({ x: x0 + n * 6 + h * 5, y: y + 4, h: (cave ? 6 : 10) + hash(n, x0) * (cave ? 8 : 17), k: Math.floor(hash(x0, n + 3) * 3) + (LV.n ? 6 + 3 * LV.k : x0 >= WX[1] * T ? 6 + 3 * WX.findLastIndex(q => x0 >= q * T) : x0 >= ZX ? 6 : cave ? 3 : 0), b: 0 }); }
+  if (LV.spikes.some(s => x0 >= s.x - 2 && x0 < s.x + s.w && Math.abs(y - s.y) < 5) || LV.ice.some(s => x0 >= s.x - 2 && x0 < s.x + s.w && Math.abs(y - s.y) < 5)) continue;
+  for (let n = 0; n < 7; n++) { const h = hash(x0 + n, y); blades.push({ x: x0 + n * 6 + h * 5, y: y + 4, h: ((cave ? 6 : 10) + hash(n, x0) * (cave ? 8 : 17)) * (LV.k === 4 ? .55 : 1), k: Math.floor(hash(x0, n + 3) * 3) + (LV.n ? 6 + 3 * LV.k : x0 >= WX[1] * T ? 6 + 3 * WX.findLastIndex(q => x0 >= q * T) : x0 >= ZX ? 6 : cave ? 3 : 0), b: 0 }); }
   if (hash(i * 3.3, j) < (cave ? .3 : .38)) flowers.push({ x: x0 + 8 + hash(i, 8) * 24, y: y + 2, h: 20 + hash(i, 9) * 22, o: 0, on: false, c: Math.floor(hash(i, 5) * 3), s: hash(i, 6) * 9 });
 }
 blades.sort((a, b) => a.x - b.x); flowers.sort((a, b) => a.x - b.x); return { blades, flowers };
@@ -211,6 +211,9 @@ function drawTree(x, X, Y, s, dir) {
   br(0, 6, -1.32, s * .36, s * .075, 3);
   for (const [a, b] of leaf) for (let i = 0; i < 26; i++) { const u = r() * TAU, q = Math.sqrt(r()) * s * .15, px = a + Math.cos(u) * q * 1.5, py = b + Math.sin(u) * q * .75; x.fillStyle = (land ? WOODS[land].leaf : X >= ZX ? ['#33456b', '#5b7397', '#9fb6d2', '#e9f1fa'] : ['#7a2c48', '#a83e4a', '#d4603f', '#f0964f'])[Math.min(3, Math.floor(r() * 2.6 + (py < b - q * .2 ? 1 : 0)))]; x.beginPath(); x.ellipse(px, py, 3 + r() * 5, 2 + r() * 3, r() * 3, 0, TAU); x.fill(); }
   x.restore();
+}
+function villa(x, X, Y, h) {                 // una casa di Mamoiada al posto di un albero
+  const V = WOODS[4], r = rng(X | 0), l = [], q = Math.min(150, h * .8); x.save(); x.translate(0, 0); casa(x, r, X, Y + 6, q * 1.05, q * .72, { wall: mix(hex(V.bark[1]), hex(V.soil[0]), .4), dark: hex(V.bark[0]), snow: hex(V.moss[2]) }, l); x.globalCompositeOperation = 'lighter'; for (const [, b, z] of l.map((o, i) => [0, o[1], o[2]])) drawGlow(x, X, b, z * 7, '#ff9a4a', .16); x.restore();
 }
 function drawFrame(x, b) {                 // il portale che regge una campana
   const s = b.size, w = 92 * s, h = 232 * s, X = b.x, Y = b.y, post = 15 * s;
@@ -251,7 +254,7 @@ function bakeChunk(cx, cy) {
     for (let i = 0; i < 60; i++) { const px = wx + 300 + hash(i, 1) * (ww - 520), py = wy + hash(i, 2) * 12 * T; x.fillStyle = `rgba(${hash(i, 4) < .5 ? '92,60,110' : '14,10,30'},.28)`; x.beginPath(); x.ellipse(px, py, 40 + hash(i, 3) * 90, 14 + hash(i, 5) * 40, hash(i, 6) - .5, 0, TAU); x.fill(); }
   } }
   if (!land && X0 + CH > ZX) for (const [a, b, h] of [[343, 30, 300], [440.5, 30, 380]]) if (near(a * T, (b + OY) * T, 900)) drawNuraghe(x, a * T, (b + OY) * T, h);
-  if (LV.n) { for (const [a, b, h, d] of woodTrees) if (near(a, b)) drawTree(x, a, b, h, d); for (const v of LV.vines) if (near(v.x, v.y)) vineAnchor(x, v.x, v.y); for (const h of LV.hollows) if (h.x + h.w + TM > X0 && h.x - TM < X0 + CH && h.y - TM < Y0 + CH && h.y + h.h + 60 > Y0) treeBack(x, h); for (const p of LV.wood) if (p.x + p.w + 20 > X0 && p.x - 20 < X0 + CH && near(X0, p.y)) plank(x, p); }
+  if (LV.n) { for (const [a, b, h, d] of woodTrees) if (near(a, b)) land === 4 && hash(a, 6) < .42 && h > 130 ? villa(x, a, b, h) : drawTree(x, a, b, h, d); for (const v of LV.vines) if (near(v.x, v.y)) vineAnchor(x, v.x, v.y); for (const h of LV.hollows) if (h.x + h.w + TM > X0 && h.x - TM < X0 + CH && h.y - TM < Y0 + CH && h.y + h.h + 60 > Y0) treeBack(x, h); for (const p of LV.wood) if (p.x + p.w + 20 > X0 && p.x - 20 < X0 + CH && near(X0, p.y)) plank(x, p); }
   else if (land) { const h = LV.worlds[land].heart; if (near(h.x, h.y, 1100)) heartTree(x, land, h.x, h.y); for (const [k, a, b, h, d] of WTREES) if (k === land && near((WX[k] + a) * T, (b + OY) * T)) drawTree(x, (WX[k] + a) * T, (b + OY) * T, h, d); }
   else for (const t of trees) if (near(t[0] * T, (t[1] + OY) * T)) drawTree(x, t[0] * T, (t[1] + OY) * T, t[2], t[3]);
   for (const b of LV.bells) if (near(b.x, b.y, 900)) drawFrame(x, b);
@@ -271,10 +274,11 @@ function bakeChunk(cx, cy) {
   // radici e nastri che pendono
   for (let i = Math.floor(X0 / T) - 1; i <= (X0 + CH) / T; i++) for (let j = Math.max(0, Math.floor(Y0 / T) - 4); j <= (Y0 + CH) / T; j++) {
     if (i < 1 || !solidT(i, j) || solidT(i, j + 1)) continue;
+    if (land === 4) { for (let n = 0; n < 4; n++) { const h = hash(i * 7 + n, j); if (h > .3) shard(x, (i + .12 + n * .26) * T, (j + 1) * T - 9, 3 + h * 4, 10 + h * h * 46, n % 2 ? '#a9d8f6' : '#86bce8'); } continue; }
     for (let n = 0; n < 3; n++) { const h = hash(i * 7 + n, j); if (h < .4) continue; const px = (i + .2 + n * .3) * T, py = (j + 1) * T - 8, L = h * 74; x.strokeStyle = wd ? wd.leaf[h > .8 ? 2 : 0] : h > .8 ? '#8c3b48' : '#31203f'; x.lineWidth = h > .8 ? 2.5 : 2; x.beginPath(); x.moveTo(px, py); x.quadraticCurveTo(px + 7 * (n - 1), py + L * .5, px + 3, py + L); x.stroke(); if (wd) { for (let u = .2; u < 1; u += .2) { x.fillStyle = wd.leaf[1 + (n + i) % 2]; x.beginPath(); x.ellipse(px + 3, py + L * u, 4.5, 2.6, u * 9, 0, TAU); x.fill(); } } else if (h > .8) { x.fillStyle = '#d98b4e'; x.beginPath(); x.moveTo(px, py + L); x.lineTo(px + 6, py + L); x.lineTo(px + 8, py + L + 10); x.lineTo(px - 2, py + L + 10); x.fill(); } }
   }
-  for (const s of LV.spikes) if (near(s.x, s.y)) for (let i = 0; i < s.w / 13; i++) {
-    const px = s.x + 6 + i * 13, h = 20 + hash(i, s.x) * 22, l = (hash(i, 3) - .5) * 16; const q = x.createLinearGradient(0, s.y - h, 0, s.y + 6); q.addColorStop(0, '#ffe9f2'); q.addColorStop(.35, '#d85a8a'); q.addColorStop(1, '#3a1640'); x.fillStyle = q;
+  for (const s of LV.spikes) if (near(clamp(X0, s.x, s.x + s.w), s.y)) for (let i = 0; i < s.w / 13; i++) {
+    const px = s.x + 6 + i * 13; if (px < X0 - 20 || px > X0 + CH + 20) continue; const h = 20 + hash(i, s.x) * 22, l = (hash(i, 3) - .5) * 16; const q = x.createLinearGradient(0, s.y - h, 0, s.y + 6); q.addColorStop(0, '#ffe9f2'); q.addColorStop(.35, '#d85a8a'); q.addColorStop(1, '#3a1640'); x.fillStyle = q;
     x.beginPath(); x.moveTo(px - 8, s.y + 6); x.lineTo(px + l, s.y - h); x.lineTo(px + 8, s.y + 6); x.fill();
   }
   return cv;
