@@ -27,7 +27,7 @@ Si scelgono da una mappa della Sardegna: ogni mondo completato riaccende la sua 
 | **Le grandi campane** | il primo viaggio, con quattro campane da risvegliare |
 | **Il bosco delle janas** | dieci livelli tra tronchi, liane e alberi cavi; nel finale il Silenzio ti insegue |
 | **La sughereta d'oro** | dieci livelli tra zattere, mulini, raggi di sole e cascate, anche in groppa a un cinghiale |
-| **Il lago della luna** | glicini sull'acqua; i semi di luna ridanno scatto e doppio salto |
+| **Il lago della luna** | dieci livelli tra barche di giunchi, maree, bolle e un pozzo sacro, anche in volo su un fenicottero |
 | **La notte dei fuochi** | inverno tra i nuraghi, in coppia con il grande Mamuthone |
 
 ### I livelli del bosco delle janas
@@ -41,6 +41,12 @@ Con il bosco si gioca: i tronchi appesi ondeggiano e quelli sull'acqua vanno e v
 Foglie d'oro, Zattere di sughero, La corrente, Il mulino, I raggi, La quercia cava, Il cinghiale, Vento tra i rami, La cascata, Il sole riparte.
 
 Qui quasi tutto si muove: il sughero affonda piano sotto il peso, i tronchi seguono la corrente fino alla cascata, le pale del mulino portano in alto, i raggi di sole reggono finché restano accesi, le pecore lanciano verso l'alto e il cinghiale, una volta in groppa, parte al galoppo e travolge quello che trova.
+
+### I livelli del lago della luna
+
+La riva, Is fassonis, I muggini, Le bolle, La marea, I giunchi, Il pozzo sacro, Il volo del fenicottero, La luna piena, Il risveglio.
+
+Is fassonis sono le barche di giunchi degli stagni di Oristano: vanno dalla parte in cui ti sporgi e, lasciate sole, tornano a riva. I muggini saltano fuori dall'acqua e ci si rimbalza sopra; le bolle portano in alto finché non si preme Salto; l'acqua sale e scende con la luna; i giunchi si piegano sotto il peso e poi lanciano. Il pozzo sacro si ispira a quello di Santa Cristina: dentro è buio e la luce della luna, dove cade, regge chi ci salta sopra.
 
 ## Personaggi
 
@@ -72,6 +78,7 @@ Funziona anche con gamepad e comandi a schermo su telefono.
 - `levels.js`: i livelli dei boschi, scritti come elenchi di blocchi e oggetti
 - `living.js`: tronchi, liane, alberi cavi, acqua e altre cose con cui si gioca
 - `sughereta.js`: zattere, mulini, raggi di sole, cascate, pecore e cinghiale
+- `lago.js`: foglie di loto, barche di giunchi, muggini, bolle, giunchi, fenicotteri e pozzo sacro
 - `forest.js`: paesaggi dei boschi fatati
 - `art.js`: disegno procedurale
 - `map.js`: mappa dell'isola e racconto

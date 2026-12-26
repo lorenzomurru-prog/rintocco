@@ -8,7 +8,7 @@ const WOODS = [null,
   { name: 'La sughereta d’oro', top: '#4d9a9d', mid: '#e3c983', low: '#fff2c4', fog: '#ffe7ac', dark: '#3b3a22', leaf: ['#3f5227', '#6c7a2c', '#b09a38', '#f2d36b'], bark: ['#4a2016', '#b9552c', '#5d2a1b'], sun: '#fffbe6', halo: '#ffd98a', at: [.66, .42, .075], stars: 0, ray: '#fff0b8',
     win: { top: '#3fa3c4', mid: '#ffe29a', low: '#fffbe0' }, soil: ['#6a4630', '#2a1b1c'], moss: ['#59652a', '#93a03a', '#f4e08a'], grass: ['#5d6a2a', '#94a03b', '#e3cc62'], water: ['#b5e3cf', '#3c8b8c', '#17404c'], mote: ['#ffd873', '#e8963f', '#fff3c0'] },
   { name: 'Il lago della luna', top: '#120b34', mid: '#5b2f7c', low: '#e58bb4', fog: '#d487bd', dark: '#1a0f38', leaf: ['#5b2a72', '#9a438f', '#d873ae', '#ffc4dc'], bark: ['#1c1035', '#4b2d63', '#23133f'], sun: '#fff3fb', halo: '#e9a6f2', at: [.58, .43, .15], stars: 1, ray: '#ffd3f0',
-    win: { top: '#3a2a78', mid: '#c76aa8', low: '#ffd9b8' }, soil: ['#4a2c66', '#170d30'], moss: ['#6d3a84', '#b75fa9', '#ffc9e6'], grass: ['#6a3a86', '#a855a0', '#f3a9d2'], mote: ['#ffc1de', '#ffffff', '#c9b0ff'] },
+    win: { top: '#3a2a78', mid: '#c76aa8', low: '#ffd9b8' }, soil: ['#4a2c66', '#170d30'], moss: ['#6d3a84', '#b75fa9', '#ffc9e6'], grass: ['#6a3a86', '#a855a0', '#f3a9d2'], mote: ['#ffc1de', '#ffffff', '#c9b0ff'], water: ['#ffd9f0', '#8a4fa8', '#2e1a58'] },
 ];
 
 // chioma: masse scure sotto, poi pennellate sempre più chiare verso la luce

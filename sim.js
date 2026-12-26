@@ -98,7 +98,7 @@ const MAIN = (() => {
     // anelli a cui l'Issohadore aggancia il laccio
     hooks: [[93, 13], [112, 11.5], [212, 20.5], [219.5, 20.5], [236, 17], [248, 13], [256, 14.5], [392, 22.5], [WX[1] + 43, 19], [WX[1] + 85.5, 13], [WX[2] + 60, 8.5], [WX[2] + 68, 8.5], [WX[3] + 20, 21], [WX[3] + 28, 21], [WX[3] + 66, 5.5], [WX[3] + 97, 17.5]].map(([x, y]) => px(x, y)),
     plate: { ...px(371.5, 30), w: 2 * T }, lever: px(380, 30), wind: { ...px(402, -4), w: 12 * T, h: 34 * T },
-    tideFrom: { ...px(286, 20) }, tideTop: (9 + OY) * T, gw: GW, logs: [], breaks: [], vines: [], water: [], hollows: [], wood: [], birds: [], rays: [], falls: [],
+    tideFrom: { ...px(286, 20) }, tideTop: (9 + OY) * T, gw: GW, logs: [], breaks: [], vines: [], water: [], hollows: [], wood: [], birds: [], rays: [], falls: [], bubbles: [],
   };
 })();
 // ---------- livelli separati ----------
@@ -116,31 +116,38 @@ function buildLevel(k, n, d) {
   for (const [x, y, h] of L('webs')) { R(x, y, 1, h, 10 + breaks.length); breaks.push({ kind: 'web', ...px(x + .5, y), h: h * T, s: 0, x0: 0, x1: 0 }); }
   for (const [x0, y0, x1, y1, m, h = 0] of L('notes')) for (let i = 0; i < m; i++) { const u = m > 1 ? i / (m - 1) : 0; notes.push(px(x0 + (x1 - x0) * u, y0 + (y1 - y0) * u - 4 * h * u * (1 - u))); }
   const worlds = []; worlds[k] = { cps: L('cps').map(p => px(...p)), exit: d.exit && px(...d.exit), heart: d.heart && px(...d.heart) };
-  return { ...MAIN, k, n, name: d.name, dark: !!d.dark, mood: d.mood || 0, gw, g, notes, nMain: notes.length, worlds, hollows, breaks, start: worlds[k].cps[0],
+  return { ...MAIN, k, n, name: d.name, dark: !!d.dark, well: d.well, mood: d.mood || 0, gw, g, notes, nMain: notes.length, worlds, hollows, breaks, start: worlds[k].cps[0],
     bells: [], fires: [], plate: { ...far, w: 0 }, lever: far, wind: { ...far, w: 0, h: 0 }, pyre: far, mam: far, harp: far, tideFrom: far,
-    shrooms: [...L('shrooms').map(p => px(...p)), ...L('sheep').map(([x, y, ax, per]) => ({ ...px(x, y), ax: ax * T, per, sheep: 1 }))], rays: L('rays').map(([x, y, w, per, ph, on]) => ({ ...px(x, y), w: w * T, per, ph, on })), falls: L('falls').map(([x, y, w, h]) => ({ ...px(x, y), w: w * T, h: h * T })), leaves: L('leaves').map(([x, y]) => ({ ...px(x, y), w: 2.6 * T })), seeds: L('seeds').map(p => px(...p)),
+    shrooms: [...L('shrooms').map(p => px(...p)), ...L('sheep').map(([x, y, ax, per]) => ({ ...px(x, y), ax: ax * T, per, sheep: 1 })), ...L('fish').map(([x, y, dx, h, per, ph]) => ({ ...px(x, y), dx: dx * T, h: h * T, per, ph, fish: 1 }))], bubbles: L('bubbles').flatMap(([x, y, h, per, n]) => Array.from({ length: n }, (_, q) => ({ ...px(x, y), h: h * T, per, ph: q / n }))), rays: L('rays').map(([x, y, w, per, ph, on]) => ({ ...px(x, y), w: w * T, per, ph, on })), falls: L('falls').map(([x, y, w, h]) => ({ ...px(x, y), w: w * T, h: h * T })), leaves: L('leaves').map(([x, y]) => ({ ...px(x, y), w: 2.6 * T })), seeds: L('seeds').map(p => px(...p)),
     chimes: L('buds').map(([x, y]) => ({ ...px(x, y), k: 0 })), echoes: L('shelves').map(([c, x, y, w]) => ({ ...px(x, y), w: w * T, c })),
     spikes: L('spikes').map(([x, y, w]) => ({ ...px(x, y), w: w * T })), foes: L('foes').map(([x, y, ax, ay, w]) => ({ ...px(x, y), ax: ax * T, ay: ay * T, w })),
     drafts: L('drafts').map(([x, y, w, h]) => ({ ...px(x, y), w: w * T, h: h * T })), hooks: L('hooks').map(p => px(...p)),
-    logs: [...L('logs').map(([x, y, w, ax, ay, per, ph, kind]) => ({ ...px(x, y), w: w * T, ax: ax * T, ay: ay * T, per, ph, kind })), ...L('wheels').flatMap(([x, y, rad, n, per]) => Array.from({ length: n }, (_, q) => ({ ...px(x - 1.4, y), w: 2.8 * T, ax: rad * T, ay: rad * T, per, ph: q / n * 6.283185307179586, kind: 3, hub: q ? null : { ...px(x, y), r: rad * T, n } }))), ...L('rides').map(ride)].map((e, i) => ({ ...e, i, ...span(e) })), vines: L('vines').map(([x, y, l]) => ({ ...px(x, y), len: l * T })),
-    water: L('water').map(([x, y, w]) => ({ ...px(x, y), w: w * T })), wood: L('wood').map(([x, y, w, h]) => ({ ...px(x, y), w: w * T, h: h * T })), birds: L('birds').map(p => px(...p)) };
+    logs: [...L('logs').map(([x, y, w, ax, ay, per, ph, kind]) => ({ ...px(x, y), w: w * T, ax: ax * T, ay: ay * T, per, ph, kind })), ...L('wheels').flatMap(([x, y, rad, n, per]) => Array.from({ length: n }, (_, q) => ({ ...px(x - 1.4, y), w: 2.8 * T, ax: rad * T, ay: rad * T, per, ph: q / n * 6.283185307179586, kind: 3, hub: q ? null : { ...px(x, y), r: rad * T, n } }))), ...L('rides').map(p => ride(p)), ...L('flights').map(p => ride(p, 1)), ...L('boats').map(([x, y, w, go]) => ({ ...px(x, y), w: w * T, ax: go * T, ay: 0, kind: 6 })), ...L('reeds').map(([x, y]) => ({ ...px(x - .9, y), w: 1.8 * T, ax: 0, ay: 0, kind: 7 }))].map((e, i) => ({ ...e, i, ...span(e) })), vines: L('vines').map(([x, y, l]) => ({ ...px(x, y), len: l * T })),
+    water: L('water').map(([x, y, w, amp = 0, per = 1]) => ({ ...px(x, y), w: w * T, amp: amp * T, per })), wood: L('wood').map(([x, y, w, h]) => ({ ...px(x, y), w: w * T, h: h * T })), birds: L('birds').map(p => px(...p)) };
 }
 // l'animale da cavalcare segue una traccia di punti [x, y del terreno, altezza del balzo per arrivarci]
 const RIDE = { w: 3.6 * T, h: 1.55 * T, v: 300 };
-function ride(pts) { const p = pts.map(([x, y, h = 0]) => [x * T, (y + OY) * T - RIDE.h, h * T]); return { x: p[0][0], y: p[0][1], w: RIDE.w, ax: 1, ay: 0, kind: 5, p }; }
+function ride(pts, bird) { const p = pts.map(([x, y, h = 0]) => [x * T, (y + OY) * T - (bird ? 0 : RIDE.h), h * T]); return { x: p[0][0], y: p[0][1], w: RIDE.w, ax: 1, ay: 0, kind: 5, p, bird }; }
 function rideAt(e, a) {
   const u = a - .35, s = u <= 0 ? 0 : u < .8 ? RIDE.v * u * u / 1.6 : RIDE.v * (u - .4), x = Math.min(e.p[0][0] + s, e.p[e.p.length - 1][0]); let i = 1; while (i < e.p.length - 1 && x > e.p[i][0]) i++;
-  const [x0, y0] = e.p[i - 1], [x1, y1, h] = e.p[i], k = (x - x0) / (x1 - x0); return [x, y0 + (y1 - y0) * k - 4 * h * k * (1 - k)];
+  const [x0, y0] = e.p[i - 1], [x1, y1, h] = e.p[i], q = (x - x0) / (x1 - x0), k = e.bird ? q * q * (3 - 2 * q) : q; return [x, y0 + (y1 - y0) * k - 4 * h * k * (1 - k)];
 }
 // tratto orizzontale in cui un tronco può trovarsi: fuori di lì non serve guardarlo
 const span = e => e.kind === 5 ? { x0: -1e9, x1: 1e9 } : e.kind === 2 ? { x0: e.x + Math.min(0, e.ax) - 40, x1: e.x + Math.max(0, e.ax) + e.w + 40 } : { x0: e.x - Math.abs(e.ax) - 40, x1: e.x + Math.abs(e.ax) + e.w + 40 };
-const frac = v => v - Math.floor(v), rayOn = (e, t) => frac(t / e.per + e.ph) < e.on, shroomX = (m, t) => m.ax ? m.x + Math.sin(t / m.per * 6.283185307179586) * m.ax : m.x;
-// tipi di tronco: 0 appeso, 1 sull'acqua, 2 trascinato dalla corrente, 3 pala di mulino, 4 zattera di sughero, 5 animale
+const frac = v => v - Math.floor(v), rayOn = (e, t) => frac(t / e.per + e.ph) < e.on, leap = (m, t) => frac(t / m.per + m.ph) / .46,
+  // funghi, pecore e muggini fanno rimbalzare: i pesci solo mentre sono fuori dall'acqua
+  shroomX = (m, t) => m.fish ? m.x + m.dx * Math.min(1, leap(m, t)) : m.ax ? m.x + Math.sin(t / m.per * 6.283185307179586) * m.ax : m.x,
+  shroomY = (m, t) => { if (!m.fish) return m.y; const a = leap(m, t); return a < 1 ? m.y + 44 - 4 * (m.h + 44) * a * (1 - a) : 1e6; };
+// la marea alza e abbassa l'acqua; le bolle salgono dal fondo e scoppiano in cima
+const waterY = (q, t) => q.amp ? q.y + Math.sin(t / q.per * 6.283185307179586) * q.amp : q.y;
+const bubbleAt = (e, t) => { const a = t / e.per + e.ph, u = frac(a); return [e.x + Math.sin(t * 1.3 + e.ph * 9) * 9, e.y - e.h * u, u, Math.floor(a)]; };
+// tipi di tronco: 0 appeso, 1 sull'acqua, 2 trascinato dalla corrente, 3 pala di mulino, 4 zattera di sughero, 5 animale, 6 barca di giunchi, 7 giunco che si piega e lancia
 const logOn = (e, t) => { if (e.kind !== 2) return true; const u = frac(t / e.per + e.ph); return u > .02 && u < .98; };
 const logAt = (e, t, S) => {
   if (e.kind === 2) { const u = frac(t / e.per + e.ph); return [e.x + u * e.ax, e.y + u * e.ay]; }
   if (e.kind === 3) { const a = t / e.per * 6.283185307179586 + e.ph; return [e.x + Math.cos(a) * e.ax, e.y + Math.sin(a) * e.ay]; }
-  if (e.kind === 4) return [e.x, e.y + (S ? S.sk[e.i] : 0)];
+  if (e.kind === 4 || e.kind === 7) return [e.x, e.y + (S ? S.sk[e.i] : 0)];
+  if (e.kind === 6) return [e.x + (S ? S.sk[e.i] : 0), e.y];
   if (e.kind === 5) return rideAt(e, S && S.rd[e.i] >= 0 ? t - S.rd[e.i] : -1);
   const a = Math.sin(t / e.per * 6.283185307179586 + e.ph); return [e.x + a * e.ax, e.y + a * e.ay]; };
 const downAt = (S, i) => S.t - S.fa[i];    // secondi da quando l'ostacolo i è stato abbattuto (enorme se è in piedi)
@@ -171,7 +178,7 @@ function newState(cp = -1, harp = false, keep = false) {
   return {
     t: 0, tick: 0, x: p.x, y: p.y, px: p.x, py: p.y, vx: 0, vy: 0, face: 1, ground: false, wall: 0,
     lastG: NEVER, lastP: NEVER, lastW: NEVER, wDir: 0, air: 1, dashOk: true, dash: 0, dashCd: 0, lock: 0, gliding: false,
-    pj: false, pd: false, inv: 0, dead: 0, hold: 0, kind: 0, gal: 0, fl: 0, hk: -1, rl: 0, pull: null, w: 0, lf: LV.leaves.map(() => -9), sd: LV.seeds.map(() => -9), bn: false, on: -1, vn: -1, vc: 0, fa: LV.breaks.map(() => NEVER), sk: LV.logs.map(() => 0), rd: LV.logs.map(() => NEVER), rf: 0, ox: 0, oy: 0, cv: 0, hp: 4, ab, bells: (1 << (cp + 1)) - 1, cp, sx: p.x, sy: p.y,
+    pj: false, pd: false, inv: 0, dead: 0, hold: 0, kind: 0, gal: 0, fl: 0, hk: -1, rl: 0, pull: null, w: 0, lf: LV.leaves.map(() => -9), sd: LV.seeds.map(() => -9), bn: false, on: -1, vn: -1, vc: 0, fa: LV.breaks.map(() => NEVER), sk: LV.logs.map(() => 0), sv: LV.logs.map(() => 0), bb: -1, bc: 0, bp: LV.bubbles.map(() => -1), rd: LV.logs.map(() => NEVER), rf: 0, rk: 0, ox: 0, oy: 0, cv: 0, hp: 4, ab, bells: (1 << (cp + 1)) - 1, cp, sx: p.x, sy: p.y,
     who: 0, duo: false, o: null, zone: false, fire: 0, brk: 0, gate: false, sw: false, ringCd: 0, rang: 0, ps: false, passive: false, onHead: false,
     ch: LV.chimes.map(() => 0), broke: cp >= 2 || harp, path: [], br: null, brT: 0, brOk: true, onBr: false, pb: false, foeDead: 0, tide: 0, esc: 0, escT: 0, win: false, ev: [], fast: false,
   };
@@ -220,7 +227,7 @@ function hurt(S, kind) {
   if (S.dead > 0 || S.hold > 0) return;
   if (kind === 'foe') {
     if (S.inv > 0) return;
-    S.inv = 1.2; S.vy = -430; S.vx = -S.face * 320; S.lock = 22; S.dash = 0;
+    S.inv = 1.2; S.vy = -430; S.vx = -S.face * 320; S.lock = 22; S.dash = 0; S.bb = -1;
   }
   if (kind !== 'tide') S.hp--;
   emit(S, 'hurt', kind);
@@ -238,7 +245,7 @@ function respawn(S) {
   } else if (S.tide) S.tide = LV.tideFrom.y + 15 * T;
   S.x = S.px = S.sx; S.y = S.py = S.sy; S.vx = S.vy = 0; S.inv = 1; S.ch = S.ch.map(() => 0);
   S.lastP = S.lastG = S.lastW = NEVER; S.gliding = false; S.esc = S.escT = 0;
-  S.lf = LV.leaves.map(() => -9); S.sd = LV.seeds.map(() => -9); S.bn = false; S.hk = S.vn = S.on = -1; S.cv = 0; if (S.w) { S.sk = S.sk.map(() => 0); if (S.rf === S.fire) S.rd = S.rd.map(() => NEVER); } S.pull = null; S.path = []; S.br = null; S.brT = 0; S.brOk = true; S.onBr = false;
+  S.lf = LV.leaves.map(() => -9); S.sd = LV.seeds.map(() => -9); S.bn = false; S.hk = S.vn = S.on = -1; S.cv = 0; S.bb = -1; if (S.w) { S.sk = S.sk.map(() => 0); S.sv = S.sv.map(() => 0); if (S.rf === S.fire) { S.rd = S.rd.map(() => NEVER); S.rk = 0; } } S.pull = null; S.path = []; S.br = null; S.brT = 0; S.brOk = true; S.onBr = false;
   emit(S, 'respawn');
 }
 
@@ -292,7 +299,7 @@ function body(S, I) {
   }
   if (S.on >= 0) {                         // il tronco porta con sé chi ci sta sopra
     const e = LV.logs[S.on], [x1, y1] = logAt(e, S.t, S), dx = x1 - S.ox, dy = y1 - S.oy; S.on = -1;
-    if (logOn(e, S.t) && Math.abs(dx) < 30 && Math.abs(dy) < 30) { if (!hits(S, S.x + dx, S.y)) S.x += dx; if (!hits(S, S.x, S.y + dy)) S.y += dy; } S.cv = e.kind === 5 ? dx / DT : 0;
+    if (logOn(e, S.t) && Math.abs(dx) < 30 && Math.abs(dy) < 30) { if (!hits(S, S.x + dx, S.y)) S.x += dx; if (!hits(S, S.x, S.y + dy)) S.y += dy; } S.cv = e.kind === 5 || e.kind === 6 ? dx / DT : 0;
   }
   let l = I.l, r = I.r, j = I.j, d = I.d, b = !!I.b;
   if (S.hold > 0) l = r = j = d = b = false;
@@ -332,6 +339,14 @@ function body(S, I) {
   else if (eco && S.vn < 0 && S.hk < 0 && !S.ground && S.tick > S.vc) for (let i = 0; i < LV.vines.length; i++) {
     const v = LV.vines[i], dy = S.y - 20 - v.y; if (Math.abs(S.x - v.x) < 18 && dy > v.len * .35 && dy < v.len + 14) { S.vn = i; S.rl = Math.min(dy, v.len); S.dash = 0; S.gliding = false; S.lock = 0; S.air = 1; S.brOk = true; S.lastP = NEVER; emit(S, 'grab', i); break; }
   }
+  // bolle: ci si entra al volo e portano su; Salto o Scatto le fa scoppiare
+  if (eco && S.bb >= 0) {
+    const e = LV.bubbles[S.bb], [, , u, n] = bubbleAt(e, S.t), top = u > .97 || n !== S.bp[S.bb]; if (jp || dp || top || S.ground) {
+      emit(S, 'burst', S.bb); S.bb = -1; S.bc = S.tick + 36; S.dashOk = S.brOk = true; S.air = 1; S.fl = Q.flutter; S.vx = dir * RUN * .8; S.vy = jp ? -650 : top ? -430 : 0; S.bn = !jp; if (jp) S.lastP = NEVER; }
+  } else if (eco && S.vn < 0 && S.hk < 0 && !S.ground && S.tick > S.bc) for (let i = 0; i < LV.bubbles.length; i++) {
+    const e = LV.bubbles[i]; if (Math.abs(S.x - e.x) > 60) continue; const [bx, by, u, n] = bubbleAt(e, S.t);
+    if (n !== S.bp[i] && u > .03 && u < .93 && Math.hypot(S.x - bx, S.y - 18 - by) < 40) { S.bb = i; S.bp = S.bp.slice(); S.bp[i] = n; S.dash = 0; S.gliding = false; S.lock = 0; S.air = 1; S.vx = S.vy = 0; S.lastP = NEVER; emit(S, 'bubble', i); break; }
+  }
   // scatto
   if (dp && (eco ? S.ab & ABIL.DASH : S.ground) && S.dashOk && !S.dashCd && !S.dash) {
     S.dash = eco ? Q.dashT : M.chargeT; S.dashOk = false; S.dashCd = K.dashCd + S.dash; S.lock = 0;
@@ -341,6 +356,8 @@ function body(S, I) {
   if (S.dash > 0) {
     S.dash--; S.vx = S.face * (eco ? K.dash : M.charge); S.vy = 0; S.gliding = false;
     if (!S.dash) S.vx = S.face * RUN;
+  } else if (eco && S.bb >= 0) {
+    const [bx, by] = bubbleAt(LV.bubbles[S.bb], S.t), c = v => Math.max(-420, Math.min(420, v / DT)); S.vx = c(bx - S.x); S.vy = c(by + 18 - S.y); if (dir) S.face = dir;
   } else if (eco && (S.hk >= 0 || S.vn >= 0)) {            // pendolo: gravità, spinta di lato, poi la fune riporta sul cerchio
     const h = S.vn >= 0 ? LV.vines[S.vn] : LV.hooks[S.hk]; if (S.vn < 0) S.rl = Math.max(Math.min(S.rl, ROPE.len), S.rl - ROPE.reel * DT);
     if (dir) S.face = dir; S.vx += dir * ROPE.acc * DT; S.vy += K.rise * DT; const sp = Math.hypot(S.vx, S.vy); if (sp > 760) { S.vx *= 760 / sp; S.vy *= 760 / sp; }
@@ -382,7 +399,7 @@ function body(S, I) {
 
   // movimento orizzontale
   const q = LV.wind, windy = S.x > q.x && S.x < q.x + q.w && S.y > q.y && S.y < q.y + q.h + 4 && !(eco && S.onHead), push = windy ? (eco ? Q.wind : K.windMam) : 0;
-  if (S.vn >= 0 || S.hk >= 0) S.cv = 0;     // chi salta giù dall'animale ne conserva la corsa finché è in aria
+  if (S.vn >= 0 || S.hk >= 0 || S.bb >= 0) S.cv = 0;     // chi salta da un animale o da una barca ne conserva la corsa finché è in aria
   const mv = S.vx + push + (S.ground ? 0 : S.cv); let nx = S.x + mv * DT, h = hits(S, nx, S.y);
   if (h === 2 && S.dash > 0) { S.broke = true; emit(S, 'break'); h = hits(S, nx, S.y); }
   if (h >= 10 && eco && S.dash > 0) {      // un tronco secco o una ragnatela
@@ -417,7 +434,7 @@ function body(S, I) {
     const e = LV.leaves[i], a = S.t - S.lf[i]; if (S.x + PW / 2 > e.x && S.x - PW / 2 < e.x + e.w && S.y <= e.y + .01 && ny >= e.y && !(a > .75 && a < 3)) { ny = e.y; S.ground = true; S.vy = 0; echo = true; if (a >= 3) { S.lf = S.lf.slice(); S.lf[i] = S.t; emit(S, 'leaf', i); } }
   }
   if (S.w && !S.ground && S.vy >= 0) {
-    for (let i = 0; i < LV.logs.length; i++) { const e = LV.logs[i]; if (S.x < e.x0 || S.x > e.x1) continue; const [ex, ey] = logAt(e, S.t, S); if (logOn(e, S.t) && S.x + PW / 2 > ex && S.x - PW / 2 < ex + e.w && S.y <= Math.max(ey, logAt(e, S.t - DT, S)[1]) + (e.kind === 4 ? 1.5 : .01) && ny >= ey && !hits(S, S.x, ey)) {
+    for (let i = 0; i < LV.logs.length; i++) { const e = LV.logs[i]; if (S.x < e.x0 || S.x > e.x1) continue; const [ex, ey] = logAt(e, S.t, S); if (logOn(e, S.t) && S.x + PW / 2 > ex && S.x - PW / 2 < ex + e.w && S.y <= Math.max(ey, logAt(e, S.t - DT, S)[1]) + (e.kind === 4 || e.kind === 7 ? 1.5 : .01) && ny >= ey && !hits(S, S.x, ey)) {
       ny = ey; S.ground = true; S.vy = 0; echo = !!(e.ax || e.ay || e.kind); S.on = i; S.ox = ex; S.oy = ey; if (e.kind === 5 && S.rd[i] < 0) { S.rd = S.rd.slice(); S.rd[i] = S.t; S.rf = S.fire; emit(S, 'ride', i); } } }
     for (const e of LV.rays) if (rayOn(e, S.t) && S.x + PW / 2 > e.x && S.x - PW / 2 < e.x + e.w && S.y <= e.y + .01 && ny >= e.y) { ny = e.y; S.ground = true; S.vy = 0; echo = true; }
     for (let i = 0; i < LV.breaks.length; i++) { const e = LV.breaks[i], a = downAt(S, i); if (a > .5 && a < 1e6 && S.x + PW / 2 > e.x0 && S.x - PW / 2 < e.x1 && S.y <= e.y + .01 && ny >= e.y) { ny = e.y; S.ground = true; S.vy = 0; } }
@@ -464,23 +481,34 @@ function world(S) {
   if (S.w) {
     const w = LV.worlds[S.w];
     for (let i = S.fire + 1; i < w.cps.length; i++) if (Math.abs(S.x - w.cps[i].x) < 40 && S.ground) { S.fire = i; S.hp = 4; emit(S, 'spring', i); }
-    LV.shrooms.forEach((m, i) => { if (Math.abs(S.x - shroomX(m, S.t)) < 34 && S.y > m.y - 26 && S.y < m.y + 4 && S.vy >= 0) { S.y = m.y - 26; S.vy = -1080; S.bn = true; S.ground = false; S.dash = 0; S.air = 1; S.dashOk = S.brOk = true; S.fl = HK[S.kind].flutter; S.lastG = S.lastP = NEVER; emit(S, 'bounce', i); } });
+    LV.shrooms.forEach((m, i) => { if (Math.abs(S.x - shroomX(m, S.t)) < 34 && S.y > shroomY(m, S.t) - 26 && S.y < shroomY(m, S.t) + 6 && S.vy >= 0) { S.y = shroomY(m, S.t) - 26; S.vy = m.fish ? -940 : -1080; S.bn = true; S.ground = false; S.dash = 0; S.air = 1; S.dashOk = S.brOk = true; S.fl = HK[S.kind].flutter; S.lastG = S.lastP = NEVER; emit(S, 'bounce', i); } });
     LV.seeds.forEach((m, i) => { if (S.t - S.sd[i] > 2.4 && Math.hypot(S.x - m.x, S.y - 17 - m.y) < 40) { S.sd = S.sd.slice(); S.sd[i] = S.t; S.air = 1; S.dashOk = S.brOk = true; S.dashCd = 0; S.fl = HK[S.kind].flutter; emit(S, 'seed', i); } });
     // la fuga: il Silenzio parte da dietro, prende velocità e non resta mai troppo lontano
     if (w.chase && !S.win && !S.esc && S.x > w.chase.on && S.dead <= 0) { S.esc = w.chase.from; S.escT = 0; emit(S, 'chase'); }
     if (S.esc && !S.win) { S.escT += DT; S.esc = Math.max(S.esc + K.esc * Math.min(1, Math.max(0, S.escT - .6) / 2.4) * DT, S.x - K.lag - 200 * Math.max(0, 1 - S.escT)); if (S.x < S.esc + 6) hurt(S, 'tide'); }
     for (const e of LV.logs) {
       if (e.kind === 4) { const k = S.sk[e.i], q = Math.max(0, Math.min(84, k + (S.on === e.i ? 44 : -66) * DT)); if (q !== k) { S.sk = S.sk.slice(); S.sk[e.i] = q; } }   // il sughero cede piano sotto il peso, poi torna a galla
+      if (e.kind === 7) {                    // il giunco si piega sotto il peso e poi scatta come una fionda
+        const k = S.sk[e.i], q = S.on === e.i ? k + 125 * DT : Math.max(0, k - 420 * DT); if (q !== k) { S.sk = S.sk.slice(); S.sk[e.i] = Math.min(46, q); }
+        if (q >= 46) { S.vy = -1190; S.bn = true; S.ground = false; S.on = -1; S.air = 1; S.dash = 0; S.dashOk = S.brOk = true; S.lastG = S.lastP = NEVER; emit(S, 'fling', e.i); }
+      }
+      if (e.kind === 6) {                    // la barca va dove ti sporgi; vuota, prosegue un po' e poi torna a riva
+        const k = S.sk[e.i], v = S.sv[e.i], w2 = e.w / 2; if (S.on === e.i || k || v) {
+          let n = v; if (S.on === e.i) { const a = Math.max(-1, Math.min(1, (S.x - e.x - k - w2) / w2 * 2)); n += ((Math.abs(a) > .2 ? a * 210 : 0) - v) * 1.7 * DT; } else n = v > 45 ? v * (1 - .3 * DT) : Math.max(v - 220 * DT, -120);
+          let q = k + n * DT; if (q <= 0) { q = 0; n = Math.max(0, n); } if (q >= e.ax) { q = e.ax; n = Math.min(0, n); if (v > 60) emit(S, 'bump', e.i); }
+          S.sk = S.sk.slice(); S.sv = S.sv.slice(); S.sk[e.i] = q; S.sv[e.i] = n;
+        }
+      }
       if (e.kind === 5 && S.rd[e.i] >= 0) {  // al galoppo travolge tronchi secchi e Silenzi; se resti indietro si ricomincia dalla domus
-        const [bx, by] = logAt(e, S.t, S), end = bx >= e.p[e.p.length - 1][0]; if (!end) {
+        const [bx, by] = logAt(e, S.t, S), end = bx >= e.p[e.p.length - 1][0]; if (!end && !e.bird) {
           LV.breaks.forEach((q, i) => { if (S.fa[i] < 0 && q.kind === 'trunk' && bx + e.w > q.x - 44 && bx < q.x && Math.abs(q.y - by - RIDE.h) < 2 * T) { S.fa = S.fa.slice(); S.fa[i] = S.t; emit(S, 'crack', i); } });
           LV.foes.forEach((q, i) => { if (S.foeDead >> i & 1) return; const f = foePos(q, S.t); if (f.x > bx && f.x < bx + e.w + 16 && f.y > by + 14 && f.y < by + RIDE.h + 30) { S.foeDead |= 1 << i; emit(S, 'pop', f); } });
         }
-        if (S.rf === S.fire && bx - S.x > 15 * T && !(S.dead > 0)) { emit(S, 'lost'); hurt(S, 'tide'); }
+        if (end && Math.abs(bx - S.x) < 7 * T) S.rk |= 1 << e.i; if (S.rf === S.fire && !(S.rk >> e.i & 1) && bx - S.x > 15 * T && !(S.dead > 0)) { emit(S, 'lost'); hurt(S, 'tide'); }
       }
     }
     if (w.exit && !S.win && S.dead <= 0 && Math.abs(S.x - w.exit.x) < 34 && Math.abs(S.y - w.exit.y) < 8 && S.ground) { S.win = true; S.hold = 99; S.vx = 0; emit(S, 'exit'); }
-    for (const q of LV.water) if (S.x > q.x - 10 && S.x < q.x + q.w + 10 && S.y > q.y + 26 && S.y < q.y + 200 && !(S.dead > 0)) { emit(S, 'splash'); hurt(S, 'fall'); }
+    if (S.bb < 0) for (const q of LV.water) if (S.x > q.x - 10 && S.x < q.x + q.w + 10 && S.y > waterY(q, S.t) + 26 && S.y < waterY(q, S.t) + 200 + q.amp && !(S.dead > 0)) { emit(S, 'splash'); hurt(S, 'fall'); }
     if (w.heart && !S.win && Math.abs(S.x - w.heart.x) < 40 && S.ground) { S.win = true; S.esc = 0; S.hold = 99; S.vx = 0; emit(S, 'heart'); }
   }
   // campanelle
@@ -522,4 +550,4 @@ function world(S) {
   }
   if (S.tide) { S.tide = Math.max(LV.tideTop, S.tide - K.tide * DT); if (S.y > S.tide + 14) hurt(S, 'tide'); }
 }
-if (typeof module !== 'undefined') module.exports = { get LV() { return LV; }, WX, logAt, RIDE, useLevel, newWorld, hookFor, pullFor, HK, newZone, swapBody, T, OY, K, newState, step, hits, DT, ABIL };
+if (typeof module !== 'undefined') module.exports = { get LV() { return LV; }, WX, logAt, RIDE, bubbleAt, waterY, useLevel, newWorld, hookFor, pullFor, HK, newZone, swapBody, T, OY, K, newState, step, hits, DT, ABIL };
