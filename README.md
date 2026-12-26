@@ -26,7 +26,7 @@ Si scelgono da una mappa della Sardegna: ogni mondo completato riaccende la sua 
 |---|---|
 | **Le grandi campane** | il primo viaggio, con quattro campane da risvegliare |
 | **Il bosco delle janas** | dieci livelli tra tronchi, liane e alberi cavi; nel finale il Silenzio ti insegue |
-| **La sughereta d'oro** | mattino tra querce da sughero e cascate; le foglie reggono solo un attimo |
+| **La sughereta d'oro** | dieci livelli tra zattere, mulini, raggi di sole e cascate, anche in groppa a un cinghiale |
 | **Il lago della luna** | glicini sull'acqua; i semi di luna ridanno scatto e doppio salto |
 | **La notte dei fuochi** | inverno tra i nuraghi, in coppia con il grande Mamuthone |
 
@@ -35,6 +35,12 @@ Si scelgono da una mappa della Sardegna: ogni mondo completato riaccende la sua 
 La soglia, Il tronco secco, Le liane, L'albero cavo, Il ruscello, La tela, I fiori che ascoltano, La casa delle janas, Le radici, Il cuore del bosco.
 
 Con il bosco si gioca: i tronchi appesi ondeggiano e quelli sull'acqua vanno e vengono, un tronco secco colpito con lo scatto cade e diventa un ponte, dalle liane ci si lancia, le ragnatele si strappano, negli alberi cavi si entra e si sale, i fiori-lanterna accendono per qualche secondo i funghi a mensola su cui passare.
+
+### I livelli della sughereta d'oro
+
+Foglie d'oro, Zattere di sughero, La corrente, Il mulino, I raggi, La quercia cava, Il cinghiale, Vento tra i rami, La cascata, Il sole riparte.
+
+Qui quasi tutto si muove: il sughero affonda piano sotto il peso, i tronchi seguono la corrente fino alla cascata, le pale del mulino portano in alto, i raggi di sole reggono finché restano accesi, le pecore lanciano verso l'alto e il cinghiale, una volta in groppa, parte al galoppo e travolge quello che trova.
 
 ## Personaggi
 
@@ -65,6 +71,7 @@ Funziona anche con gamepad e comandi a schermo su telefono.
 - `sim.js`: mondi e fisica, senza accesso alla pagina (si può simulare in Node)
 - `levels.js`: i livelli dei boschi, scritti come elenchi di blocchi e oggetti
 - `living.js`: tronchi, liane, alberi cavi, acqua e altre cose con cui si gioca
+- `sughereta.js`: zattere, mulini, raggi di sole, cascate, pecore e cinghiale
 - `forest.js`: paesaggi dei boschi fatati
 - `art.js`: disegno procedurale
 - `map.js`: mappa dell'isola e racconto

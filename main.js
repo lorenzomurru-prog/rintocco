@@ -143,7 +143,7 @@ function events() {
     if (n === 'dash') { wave(x, y - 20, 70, .3, '#fff0d8', 4); trauma = Math.max(trauma, .18); }
     if (n === 'swap') { wave(x, y - 26, 80, .4, S.who ? '#ff9a4a' : '#7fe9d8', 5); hud(); if (Math.hypot(S.x - cam.fx, S.y - cam.fy) > 1100) snap = true; }
     if (n === 'peal') { A.ring = 1; A.sqv = 7; trauma = Math.max(trauma, .25); for (let i = 0; i < 3; i++) wave(x, y - 24, 130 + i * 50, .45 + i * .14, i % 2 ? '#ffe2a0' : '#ff9a4a', 6); }
-    if (n === 'bounce') { shSq[a] = 1; const m = LV.shrooms[a], q = S.w === 1 ? ['#ff8fb4', '#ffe0b8', '#fff'] : ['#c9a8ff', '#ffd6ef', '#fff']; now2().sqv = -11; burst(m.x, m.y - 34, 22, 300, q); wave(m.x, m.y - 30, 150, .5, q[0], 6); }
+    if (n === 'bounce') { shSq[a] = 1; const m = LV.shrooms[a], X = shroomX(m, S.t), q = m.sheep ? ['#fffaf0', '#f3e6d6', '#ffe2a0'] : S.w === 1 ? ['#ff8fb4', '#ffe0b8', '#fff'] : ['#c9a8ff', '#ffd6ef', '#fff']; if (m.sheep) Snd.play('baa'); now2().sqv = -11; burst(X, m.y - 34, 22, 300, q); wave(X, m.y - 30, 150, .5, q[0], 6); }
     if (n === 'seed') { const m = LV.seeds[a]; burst(m.x, m.y, 20, 260, ['#ffd6ef', '#fff', '#ffd36e']); wave(m.x, m.y, 110, .45, '#ffd6ef', 5); }
     if (n === 'leaf') burst(LV.leaves[a].x + 52, LV.leaves[a].y + 8, 7, 90, S.w === 3 ? '#ffc1de' : '#f2d36b');
     if (n === 'spring') { const q = LV.worlds[S.w].cps[a]; wave(q.x + 46, q.y - 20, 420, 1, '#ffd38a', 7); burst(q.x + 46, q.y - 20, 30, 260, ['#ffd38a', '#fff3c4']); hud(); Snd.layer(a + 1); LV.worlds[S.w].chase && a === 3 ? say('Il bosco trattiene il fiato', 'Qualcosa ti ha sentito. Appena si muove, corri a destra.', 5) : say('La domus si accende', 'Se cadi, riparti da qui.', 3); }
@@ -152,6 +152,8 @@ function events() {
     if (n === 'grab') { const v = LV.vines[a]; wave(x, y - 30, 60, .3, '#e6f0a0', 4); burst(x, y - 30, 8, 120, ['#a9c95e', '#ffeeb0']); vineSw[a] = 0; heldV = a; }
     if (n === 'letgo') { vineSw[heldV] = 1; burst(x, y - 30, 8, 150, ['#a9c95e', '#ffeeb0']); }
     if (n === 'crack') { const e = LV.breaks[a], web = e.kind === 'web'; fell[a] = false; if (web) { Snd.play('web'); burst(e.x, y - 30, 24, 260, ['#ffffff', '#dff4ff']); wave(e.x, y - 30, 120, .4, '#eef3ff', 4); } else { trauma = Math.max(trauma, .45); stop = .05; for (let i = 0; i < 18; i++) P(e.x, y - 20 - Math.random() * 40, -e.s * 60 + (Math.random() - .5) * 360, -60 - Math.random() * 240, .7, 4 + Math.random() * 6, i % 2 ? '#d8cbb4' : '#8d7b6d', { sq: 1, g: 900 }); } }
+    if (n === 'ride') { trauma = Math.max(trauma, .3); wave(x, y, 120, .45, '#ffe2a0', 5); burst(x, y, 14, 220, ['#ffe2a0', '#e8c898']); }
+    if (n === 'lost') say('Il cinghiale è scappato!', 'Risali in groppa e non restare indietro.', 3.5);
     if (n === 'splash') { for (let i = 0; i < 26; i++) P(x + (Math.random() - .5) * 40, y - 24, (Math.random() - .5) * 260, -140 - Math.random() * 320, .8, 5 + Math.random() * 6, i % 2 ? '#e8fff8' : WOODS[S.w].halo, { g: 900 }); wave(x, y - 26, 110, .5, '#e8fff8', 4); }
     if (n === 'exit') { const k = S.w, m = lvN, L = LEVELS[k]; lvs.add(k, m); flash = -.6; Snd.layer(3); for (let i = 0; i < 4; i++) setTimeout(() => wave(x, y - 60, 700 + i * 260, 1.3, WOODS[k].mote[i % 3], 7), i * 170); burst(x, y - 60, 46, 420, WOODS[k].mote); setTimeout(() => { if (!S.win || lvN !== m || mode !== 'play') return; mode = 'end'; $('endT').textContent = L[m - 1].name; $('epi').textContent = `Livello ${m} di ${L.length} completato. Il prossimo è «${L[m].name}».`; $('stats').textContent = `Tempo ${fmt(playT)}. Note raccolte: ${nGot} su ${nTot}. Cadute: ${falls}.`; show('end'); }, 1700); }
     if (n === 'hook') { const h = LV.hooks[a]; wave(h.x, h.y, 70, .35, '#ffe2a0', 4); burst(h.x, h.y, 7, 120, ['#ffe2a0', '#fff']); A.sqv = -5; }
@@ -214,6 +216,7 @@ function frameDraw(dt, k) {
   // correnti d'aria
   for (const w of LV.drafts) if (on(w.x, 300)) { c.globalCompositeOperation = 'lighter'; c.globalAlpha = S.ab & 4 ? .3 : .08; c.drawImage(glow('#bef0e6'), w.x - w.w * .35, w.y - w.h * .2, w.w * 1.7, w.h * 1.4); c.strokeStyle = '#eafff8'; c.lineWidth = 2; for (let i = 0; i < 16; i++) { const u = (hash(i, 2) + t * (.16 + hash(i, 4) * .14)) % 1, yy = w.y + w.h * (1 - u), xx = w.x + w.w * (.12 + .76 * hash(i, 1)) + Math.sin(t * 2 + i) * 8; c.globalAlpha = Math.sin(u * Math.PI) * (S.ab & 4 ? .55 : .15); c.beginPath(); c.moveTo(xx, yy); c.quadraticCurveTo(xx + 9 * Math.sin(t + i), yy + 34, xx, yy + 72); c.stroke(); } c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; }
   if (LV.dark) drawRoots(c, cam, Vw, Vh); for (const q of LV.water) if (q.x < cam.x + Vw + 40 && q.x + q.w > cam.x - 40) drawWater(c, q, t);
+  for (const q of LV.falls) if (on(q.x, q.w + 200)) drawFall(c, q, t);
   drawTerrain(c, cam, Vw, Vh);
   const eb = S.who ? S.o : S, ex = lerp(eb.px, eb.x, k), ey = lerp(eb.py, eb.y, k), mb = S.duo ? S.who ? S : S.o : null; if (Z) zoneBack(c, t, dt); if (Wd) woodBack(c, Wd, t, dt, on);
   // muro incrinato
@@ -295,7 +298,8 @@ function snow(c, t, x) {                   // neve, di traverso dove soffia il m
 }
 function woodBack(c, k, t, dt, on) {
   const w = LV.worlds[k]; w.cps.forEach((p, i) => { springK[i] += ((S.fire >= i ? 1 : 0) - springK[i]) * Math.min(1, dt * 3); if (on(p.x)) drawSpring(c, p, springK[i], t, k); });
-  LV.shrooms.forEach((m, i) => { shSq[i] *= Math.exp(-5 * dt); if (on(m.x)) drawShroom(c, m, shSq[i] * Math.cos((1 - shSq[i]) * 9), t, k); });
+  LV.rays.forEach(e => { if (on(e.x, 460)) drawRay(c, e, S.t); });
+  LV.shrooms.forEach((m, i) => { shSq[i] *= Math.exp(-5 * dt); if (on(m.x)) m.sheep ? drawSheep(c, m, shSq[i] * Math.cos((1 - shSq[i]) * 9), S.t, i) : drawShroom(c, m, shSq[i] * Math.cos((1 - shSq[i]) * 9), t, k); });
   LV.leaves.forEach((e, i) => { if (on(e.x)) drawLeaf(c, e, S.t - S.lf[i], t, k); }); LV.seeds.forEach((m, i) => { if (on(m.x)) drawSeed(c, m, S.t - S.sd[i] > 2.4, t); });
   if (w.heart && on(w.heart.x, 900)) drawHeart(c, k, w.heart, dawn, t);
   if (!LV.n) return; const held = i => S.vn === i && !(S.dead > 0), a01 = acc / DT, hx = lerp(S.px, S.x, a01), hy = lerp(S.py, S.y, a01) - 34;
@@ -303,8 +307,13 @@ function woodBack(c, k, t, dt, on) {
   LV.echoes.forEach((e, i) => { if (on(e.x)) drawShelf(c, e, S.ch[e.c], t); }); LV.chimes.forEach((h, i) => { chSw[i] *= Math.exp(-dt * 1.6); if (on(h.x)) drawBud(c, h, Math.max(0, S.ch[i]) / K.chime, t, chSw[i]); });
   LV.birds.forEach((p, i) => { if (flock[i] >= 0) { flock[i] += dt; if (flock[i] > 14 && !on(p.x, 300)) flock[i] = -1; } else if (dt && Math.abs(S.x - p.x) < 120 && Math.abs(S.y - p.y) < 90) { flock[i] = 0; Snd.play('birds'); } if (on(p.x, 900)) drawFlock(c, p, flock[i], t, i); });
   LV.breaks.forEach((e, i) => { if (!on(e.x, 560)) return; const a = downAt(S, i), up = a < 0 || a > 1e6; if (e.kind === 'web') drawWeb(c, e, a, t); else { drawTrunk(c, e, a, t); if (!up && a > .5 && !fell[i]) { fell[i] = true; if (a < 2) { trauma = Math.max(trauma, .5); Snd.play('thud'); for (let q = 0; q < 26; q++) P(e.x + e.s * e.h * Math.random(), e.y - 2, (Math.random() - .5) * 200, -30 - Math.random() * 110, .7, 8 + Math.random() * 10, '#d9c6a0', { soft: 1, a: .4 }); } } } });
-  LV.logs.forEach((e, i) => { logDip[i] += ((S.on === i ? 1 : 0) - logDip[i]) * Math.min(1, dt * 6); if (on(e.x, e.w + e.ax + 200)) drawLog(c, e, i, S.t, logDip[i]); });
+  LV.logs.forEach((e, i) => { logDip[i] += ((S.on === i ? 1 : 0) - logDip[i]) * Math.min(1, dt * 6); const X = logAt(e, S.t, S)[0]; if (e.hub && on(e.hub.x, e.hub.r + 200)) drawWheel(c, e, S.t); if (on(X, e.w + 240)) e.kind === 5 ? boar(c, e, i, dt) : e.kind === 4 ? drawCork(c, e, S.sk[i], S.on === i, S.t) : e.kind === 3 ? drawBlade(c, e, S.t) : drawLog(c, e, i, S.t, logDip[i]); });
   LV.vines.forEach((v, i) => { vineSw[i] *= Math.exp(-dt * 1.3); if (on(v.x, 300)) held(i) ? drawVine(c, v, t, 0, hx, hy) : drawVine(c, v, t, vineSw[i]); });
+}
+let hoof = 0;
+function boar(c, e, i, dt) {               // zoccoli, polvere e inclinazione vengono dalla sua traccia
+  const [x, y] = logAt(e, S.t, S), [x0, y0] = logAt(e, S.t - .05, S), [x1, y1] = logAt(e, S.t + .05, S), run = x1 - x0 > 2, tilt = run ? Math.atan2(y1 - y0, x1 - x0) * .7 : 0, g = Math.floor((y + RIDE.h + 6) / T), air = run && !solidT(Math.floor((x + 40) / T), g) && !solidT(Math.floor((x + 100) / T), g) && !solidT(Math.floor((x + 70) / T), g + 1);
+  drawBoar(c, x, y, tilt, run, air, S.t, S.rd[i] < 0 && Math.abs(S.x - x) < 700); hoof -= dt; if (run && !air && dt && hoof <= 0) { hoof = .19; Snd.play('hoof'); for (let q = 0; q < 4; q++) P(x + 16 + Math.random() * 40, y + RIDE.h - 2, -60 - Math.random() * 130, -20 - Math.random() * 70, .6, 7 + Math.random() * 9, '#e8c898', { soft: 1, a: .4 }); }
 }
 let gust = 0, drift = 0;
 const DANCE = [426.6, 428.6, 430.6, 439.2, 441.2, 443.2];
