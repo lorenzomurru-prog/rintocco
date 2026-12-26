@@ -1,5 +1,5 @@
 // Janas senza rete: prima la versione online (così gli aggiornamenti arrivano subito), altrimenti la copia salvata.
-const BOX = 'gioco-5', FILES = ['./', 'index.html', 'levels.js', 'sim.js', 'forest.js', 'art.js', 'living.js', 'sughereta.js', 'lago.js', 'mamoiada.js', 'map.js', 'audio.js', 'main.js', 'manifest.json', 'icon-192.png', 'icon-512.png'];
+const BOX = 'gioco-6', FILES = ['./', 'index.html', 'levels.js', 'sim.js', 'forest.js', 'art.js', 'living.js', 'sughereta.js', 'lago.js', 'mamoiada.js', 'bosa.js', 'map.js', 'audio.js', 'main.js', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 const FONTS = ['https://fonts.googleapis.com', 'https://fonts.gstatic.com'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(BOX).then(c => c.addAll(FILES))); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('gioco-') && n !== BOX).map(n => caches.delete(n)))).then(() => self.clients.claim())));

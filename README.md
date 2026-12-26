@@ -1,6 +1,6 @@
 # Janas
 
-Un platform d'atmosfera per browser, ispirato all'umore di *Ori and the Blind Forest* ma con un mondo suo: grandi campane mute da risvegliare, boschi fatati con le domus de janas e una notte d'inverno legata alle tradizioni della Sardegna.
+Un platform d'atmosfera per browser, ispirato all'umore di *Ori and the Blind Forest* ma con un mondo suo: grandi campane mute da risvegliare sulla costa di Bosa, boschi fatati con le domus de janas e una notte d'inverno legata alle tradizioni della Sardegna.
 
 JavaScript e Canvas 2D, senza librerie né build. Grafica, musica ed effetti sono generati dal codice; solo i caratteri tipografici arrivano da Google Fonts.
 
@@ -24,11 +24,17 @@ Si scelgono da una mappa della Sardegna: ogni mondo completato riaccende la sua 
 
 | | |
 |---|---|
-| **Le grandi campane** | il primo viaggio, con quattro campane da risvegliare |
+| **Le grandi campane** | dieci livelli sulla costa di Bosa tra tamburi, launeddas giganti, funi e grifoni; nel finale il grande viaggio delle quattro campane |
 | **Il bosco delle janas** | dieci livelli tra tronchi, liane e alberi cavi; nel finale il Silenzio ti insegue |
 | **La sughereta d'oro** | dieci livelli tra zattere, mulini, raggi di sole e cascate, anche in groppa a un cinghiale |
 | **Il lago della luna** | dieci livelli tra barche di giunchi, maree, bolle e un pozzo sacro, anche in volo su un fenicottero |
 | **La notte dei fuochi** | dieci livelli tra neve, ghiaccio, falò e campanacci; nel finale si gioca in coppia con il grande Mamuthone |
+
+### I livelli delle grandi campane
+
+Il primo rintocco, Le pietre che cantano, L'onda, Le launeddas giganti, Sul filo, Il volo del grifone, Dove tace la voce, Il campanile, Il concerto, Le quattro campane.
+
+È il mondo da cui si comincia: si parte con il solo salto e in fondo ad alcuni livelli si ritrova una voce (doppio salto, scatto, planata, scia-ponte o laccio). Tutto funziona con il suono. I tamburi lanciano più in alto a ogni colpo di fila; le pietre chiare e scure si danno il cambio a ogni salto; il gong manda un'onda che accende le pietre al suo passaggio; le canne delle launeddas soffiano a tempo; alle funi della festa ci si aggrappa per scivolare; i grifoni, che sulle scogliere tra Bosa e Alghero vivono davvero, portano in volo finché hanno fiato. Dentro le bolle di Silenzio le voci tacciono e resta il solo salto, a meno di suonare il gong. Il decimo livello è il primo viaggio del gioco: chi aveva una partita salvata la riprende da lì.
 
 ### I livelli del bosco delle janas
 
@@ -81,12 +87,13 @@ Funziona anche con gamepad e comandi a schermo su telefono.
 ## File
 
 - `sim.js`: mondi e fisica, senza accesso alla pagina (si può simulare in Node)
-- `levels.js`: i livelli dei boschi, scritti come elenchi di blocchi e oggetti
+- `levels.js`: i livelli dei mondi, scritti come elenchi di blocchi e oggetti
 - `living.js`: tronchi, liane, alberi cavi, acqua e altre cose con cui si gioca
 - `sughereta.js`: zattere, mulini, raggi di sole, cascate, pecore e cinghiale
 - `lago.js`: foglie di loto, barche di giunchi, muggini, bolle, giunchi, fenicotteri e pozzo sacro
 - `mamoiada.js`: neve, ghiaccio, bracieri, pire, campanacci e giganti in sfilata
-- `forest.js`: paesaggi dei boschi fatati e del paese innevato
+- `bosa.js`: paese e mare di Bosa, tamburi, pietre sonore, gong, launeddas, funi, grifoni e campanile
+- `forest.js`: paesaggi dei boschi fatati, della costa e del paese innevato
 - `art.js`: disegno procedurale
 - `map.js`: mappa dell'isola e racconto
 - `sw.js`, `manifest.json`: installazione e gioco senza rete

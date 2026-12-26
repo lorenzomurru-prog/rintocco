@@ -16,8 +16,58 @@
 //   icicles ghiaccioli [x, y del soffitto, caduta]            bergs   lastre che cadono e galleggiano [x, y del soffitto, caduta]
 //   swings  campanacci [x, y del perno, lunghezza, angolo, periodo, fase]      march  sfilata di giganti [x, y delle spalle, percorso, secondi al passo, quanti]
 //   chase   la fuga [x da cui parte, x da cui arriva il Silenzio]
+//   drums   tamburi [x, y]: ogni colpo di fila lancia più in alto             stones  pietre sonore [x, y, larghezza, 0 | 1]: a ogni salto si danno il cambio
+//   gongs   gong [x, y]       tones pietre accese dall'onda [gong, x, y, larghezza]      mutes bolle di Silenzio [x, y del centro, raggio]
+//   pipes   canne che soffiano [x, y della bocca, altezza, getto, periodo, fase, parte accesa]      ropes funi: spezzate di punti [x, y]
+//   griffons grifoni [x, y del nido, x dove finisce il loro cielo]            climb  il Silenzio che sale [y da cui parte, velocità, y dove si ferma]
+//   ab      voci disponibili (1 doppio salto, 2 scatto, 4 planata, 8 scia-ponte; senza ab: tutte)      voice  voce che si trova in fondo      tower  campanile [x0, y0, x1, y1]
 //   water   specchi d'acqua [x, y, larghezza, marea, periodo]                notes  archi di note [x0, y0, x1, y1, quante, curvatura]
-const LEVELS = { 1: [
+const LEVELS = { 0: [
+  { name: 'Il primo rintocco', hint: 'Tieni premuto Salto per salire di più. Il tamburo risponde più forte a ogni colpo di fila.', w: 124, ab: 0, voice: 0,
+    land: [[3, 32, 14, 36], [21, 31, 10, 37], [31, 29, 8, 39], [43, 28, 16, 40], [53, 12, 2, 12], [58, 16, 13, 52], [75, 22, 12, 46], [87, 14, 10, 54], [101, 16, 20, 52]],
+    cps: [[6, 32], [62, 16]], exit: [113, 16], drums: [[84.2, 22]], foes: [[48, 28, 1.8, 0, 1]], birds: [[12, 32], [35, 29], [105, 16]],
+    notes: [[9, 30.4, 14, 30.4, 3], [17.6, 29.4, 20.4, 28.6, 3, .5], [28, 28, 31, 27, 2], [39.6, 26.6, 42.4, 26, 3, .5], [56.5, 25, 56.5, 17, 5], [71.6, 15, 75, 19, 3], [84.2, 18.6, 84.2, 13, 4], [97.6, 12, 100.4, 13, 3, .5]] },
+  { name: 'Le pietre che cantano', hint: 'Hai il doppio salto. A ogni tuo salto le pietre chiare e quelle scure si danno il cambio.', w: 132, ab: 1,
+    land: [[3, 30, 14, 38], [38, 27, 9, 41], [75, 22, 9, 46], [96, 12, 11, 56], [118, 16, 11, 52]],
+    stones: [[20.5, 29, 3, 1], [26.5, 28, 3, 0], [32.5, 27, 3, 1], [54, 26, 3, 0], [63, 25, 3, 0], [69.5, 23.5, 3, 1], [86.5, 19, 3, 1], [91.5, 16.5, 3, 0], [86.5, 14, 3, 1], [110, 13, 4, 0]],
+    cps: [[6, 30], [41, 27], [78, 22]], exit: [124, 16], foes: [[102, 12, 2, 0, .9]], birds: [[12, 30], [43, 27], [122, 16]],
+    notes: [[18, 27.4, 20, 27, 2], [24, 26.4, 26, 26, 2], [30, 25.4, 32, 25, 2], [48, 24, 53, 23.4, 4, 1], [58, 22.6, 62, 22.4, 3, 1], [88, 17.4, 88, 17.4, 1], [93, 14.8, 93, 14.8, 1], [88, 12.4, 88, 12.4, 1], [111, 10.6, 113, 10.6, 2]] },
+  { name: 'L’onda', hint: 'Suona il gong e corri dietro all’onda: le pietre si accendono al suo passaggio, poi si spengono.', w: 146, ab: 1, voice: 1,
+    land: [[3, 30, 16, 38], [48, 29, 12, 39], [84, 18, 10, 50], [125, 19, 18, 49]], gongs: [[15, 30], [56.6, 29], [90, 18]],
+    tones: [[0, 21, 29, 3], [0, 26.5, 28, 3], [0, 32, 27, 3], [0, 37.5, 28, 3], [0, 43, 29, 3], [1, 63, 27, 3], [1, 68, 24.5, 3], [1, 73, 22, 3], [1, 78, 19.5, 3], [2, 96.5, 19, 3], [2, 102, 20.5, 3], [2, 107.5, 22, 3], [2, 113, 21, 3], [2, 118.6, 19.5, 3]],
+    cps: [[6, 30], [51, 29], [86.6, 18]], exit: [135, 19], foes: [[54.4, 29, 1.2, 0, 1], [105, 18, 0, 1.6, 1.2], [116.4, 18.6, 0, 1.4, 1.3]], birds: [[9, 30], [130, 19]],
+    notes: [[22.5, 27, 22.5, 27, 1], [28, 26, 28, 26, 1], [33.5, 25, 33.5, 25, 1], [39, 26, 39, 26, 1], [44.5, 27, 44.5, 27, 1], [64.5, 25, 79.5, 17.5, 4], [98, 17, 109, 20, 3], [114.5, 19, 120, 17.5, 2]] },
+  { name: 'Le launeddas giganti', hint: 'Hai lo scatto: attraversa i Silenzi. Le canne soffiano a turno: sali sulla bocca e lasciati portare.', w: 138, ab: 3,
+    land: [[3, 32, 14, 36], [41, 20, 11, 48], [63, 20, 9, 48], [82, 8, 11, 60], [93, 16, 23, 52], [116, 12, 19, 56]],
+    pipes: [[20, 31, 30, 7, 3.6, 0, .42], [27, 28, 33, 7, 3.6, .67, .42], [34, 25, 36, 7, 3.6, .33, .42], [75, 21, 40, 9, 4, 0, .42], [79, 15, 46, 8, 4, .5, .42], [97, 13, 3, 5, 3, 0, .45], [104, 12, 4, 5, 3, .67, .45], [111, 13, 3, 5, 3, .33, .45]], spikes: [[94, 16, 22]],
+    cps: [[6, 32], [44, 20], [86, 8]], exit: [127, 12], foes: [[57.5, 20.6, 0, .8, 1.2], [68, 20, 1.4, 0, 1.1]], birds: [[11, 32], [48, 20], [122, 12]],
+    notes: [[21, 28, 21, 25, 2], [28, 25, 28, 22, 2], [35, 22, 35, 19, 2], [54, 18, 61, 18, 4, .4], [76, 18, 76, 14, 3], [80, 12, 80, 8.4, 2], [98, 10, 98, 10, 1], [105, 9, 105, 9, 1], [112, 10, 112, 10, 1]] },
+  { name: 'Sul filo', hint: 'Salta verso una fune per appenderti e scivolare. Salto o Scatto per lasciarla: la corsa resta.', w: 182, ab: 3, voice: 2, mood: 1,
+    land: [[3, 14, 12, 54], [47, 27, 11, 41], [101, 27, 11, 41], [160, 25, 19, 43]], ropes: [[[16, 10.4], [24, 15], [34, 20.4], [44.5, 23]], [[60, 22.6], [68, 27], [77, 30], [86, 30.4], [93, 28.6]], [[113.2, 15.6], [124, 20], [134, 23.4], [144, 24.6], [153, 23.2]]], drums: [[109.6, 27]],
+    cps: [[6, 14], [50, 27], [104, 27]], exit: [170, 25], foes: [[53.6, 27, 1.2, 0, 1], [130, 23.6, 0, .2, 1], [147, 26.4, 0, .2, 1]], birds: [[9, 14], [165, 25]],
+    notes: [[20, 14.8, 40, 24, 5], [64, 27, 90, 31, 5, -.4], [94, 25, 99, 25, 3, 1], [109.6, 23, 109.6, 17, 4], [118, 19.4, 126, 22.6, 3], [150, 25, 156, 22.4, 3, .6]] },
+  { name: 'Il volo del grifone', hint: 'Hai la planata. Aggrappati al grifone: Salto batte le ali, Scatto lo lascia andare.', w: 180, ab: 7, mood: 1,
+    land: [[3, 26, 13, 42], [34, 18, 12, 50], [60, -4, 5, 18], [74, 23, 5, 45], [85, -4, 6, 18], [98, 20, 13, 48], [118, -4, 5, 19], [130, 17, 5, 51], [140, -4, 5, 12], [156, 8, 21, 60]],
+    drafts: [[20, 14, 7, 34], [111.6, 4, 5.4, 44]], spikes: [[74, 23, 5], [130, 17, 5]], griffons: [[42.6, 18, 97], [107.6, 20, 155]],
+    cps: [[6, 26], [37, 18], [101, 20]], exit: [169, 8], foes: [[69, 13, 0, 2, 1], [94, 12, 0, 2, 1.1], [136.4, 12, 0, 2, 1.1]], birds: [[10, 26], [39, 18], [162, 8]],
+    notes: [[23.5, 25, 23.5, 15, 4], [48, 16, 56, 18, 4], [61, 18, 64, 18, 2], [70, 18, 81, 18, 4, 1], [86.6, 17.4, 89.6, 17.4, 2], [94, 17, 94, 17, 1], [114, 18, 114, 10, 4], [120, 17, 123, 17, 2], [132.4, 13, 132.4, 13, 1], [146, 11, 152, 7, 3]] },
+  { name: 'Dove tace la voce', hint: 'Dentro il Silenzio le tue voci tacciono: resta solo il salto. Il gong lo scaccia per qualche secondo.', w: 146, ab: 7, voice: 3, mood: 2,
+    land: [[3, 30, 18, 38], [25, 29, 7, 39], [36, 28, 9, 40], [57, 27, 12, 41], [79, 10, 10, 58], [107, 10, 9, 58], [128, 13, 15, 55]], gongs: [[41, 28], [61.6, 27], [112, 10]], mutes: [[28.4, 26, 7.4], [51, 25, 6], [74, 17, 7], [98, 8, 8.6], [122, 11, 6]], drafts: [[71, 9, 5.6, 36]],
+    stones: [[91, 10, 3, 1], [96.5, 11, 3, 0], [102, 10.4, 3, 1]], cps: [[6, 30], [38.4, 28], [59, 27], [82, 10]], exit: [136, 13], foes: [[29, 29, 1.6, 0, 1], [65.6, 27, 1.6, 0, 1.1]], birds: [[10, 30], [132, 13]],
+    notes: [[21.6, 27.4, 24.4, 27, 3, .5], [32.6, 26.4, 35.4, 26, 3, .5], [46, 24, 56, 23.6, 4, 1], [73.8, 24, 73.8, 11, 5], [92.5, 8, 103.5, 8, 3], [117, 7.6, 126, 9, 4, .6]] },
+  { name: 'Il campanile', hint: 'Il Silenzio sale. Ingranaggi, tamburi e campane: arriva in cima prima di lui.', w: 46, mood: 2, tower: [8, 0, 38, 50], climb: [44, 40, 9],
+    land: [[3, 50, 40, 18], [3, -4, 5, 54], [38, -4, 5, 54]],
+    wood: [[16, 47, 5, 1], [24, 44, 5, 1], [32, 41, 6, 1], [8, 31, 6, 1], [32, 25, 6, 1], [26, 17, 6, 1], [8, 10, 6, 1], [22, 2, 16, 1]],
+    wheels: [[21, 36, 5, 5, 11]], swings: [[23, 17, 10.6, .62, 4.4, 0]], drums: [[35.8, 25]], stones: [[20, 15.2, 3, 1], [14.4, 12.8, 3, 0]], pipes: [[15, 9, 2, 7, 3.4, 0, .45]], cps: [[12, 50], [10.4, 31], [34, 25]], exit: [33, 2],
+    foes: [[27, 34, 0, 1.6, 1.1], [20, 7, 1.6, 0, 1]],
+    notes: [[18.5, 45, 18.5, 45, 1], [26.5, 42, 26.5, 42, 1], [35, 39, 35, 39, 1], [21, 29.6, 21, 29.6, 1], [23, 24.6, 23, 24.6, 1], [35.8, 21, 35.8, 17, 3], [21.5, 13.2, 16, 10.8, 2], [16, 6, 16, 3, 2]] },
+  { name: 'Il concerto', hint: 'Tutte le voci e tutti gli strumenti, uno dopo l’altro. Ascolta, poi vai.', w: 218, mood: 2,
+    land: [[3, 30, 15, 38], [18, 18, 7, 50], [62, 27, 10, 41], [98, 26, 12, 42], [118, 12, 10, 56], [141, 5, 5, 63], [153, -4, 5, 16], [164, 14, 5, 54], [176, 10, 39, 58]], drums: [[14.6, 30]], ropes: [[[27, 14], [35, 19], [45, 23], [55, 24]]],
+    stones: [[74.5, 26, 3, 1], [80.5, 25, 3, 0], [90, 25.6, 3, 0]], gongs: [[105, 26]], mutes: [[114, 20, 6]], pipes: [[112, 25, 36, 11, 3.4, 0, .45]], griffons: [[124.6, 12, 175]], drafts: [[146.6, 2, 5.4, 46]],
+    tones: [[0, 114.6, 14.6, 3]], cps: [[6, 30], [65, 27], [101, 26], [121, 12]], exit: [204, 10], foes: [[41, 19.6, 0, 1, 1.2], [68, 27, 1.4, 0, 1], [135, 9, 0, 2, 1.1], [160.6, 10, 0, 2, 1.1], [188, 10, 2.4, 0, 1]], birds: [[10, 30], [184, 10], [198, 10]],
+    notes: [[14.6, 26, 14.6, 19, 4], [30, 17.4, 52, 26, 5], [57, 23.4, 61, 24, 3, .6], [76, 23.6, 82, 22.6, 2], [85, 21.6, 89, 22.4, 3, .6], [113, 21, 113, 14, 4], [130, 9, 139, 3.4, 4], [148.6, 12, 148.6, 5, 3], [155.6, 14.6, 155.6, 14.6, 1], [166.4, 10.6, 166.4, 10.6, 1], [192, 8, 200, 8, 4]] },
+  { name: 'Le quattro campane', hint: 'Il grande viaggio: quattro campane da risvegliare, con tutte le voci. La partita si salva a ogni campana.', old: true },
+], 1: [
   { name: 'La soglia', hint: 'I tronchi appesi ondeggiano: salta quando si avvicinano.', w: 122,
     land: [[3, 32, 16, 36], [23, 31, 10, 37], [33, 29, 8, 39], [49, 29, 14, 39], [66, 25, 10, 43], [88, 25, 9, 43], [97, 29, 22, 39]],
     cps: [[6, 32], [69, 25]], exit: [113, 29],

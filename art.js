@@ -55,21 +55,15 @@ const layers = (() => {
     p.lineTo(PERIOD, 2400); p.closePath(); deco?.(p, holes, hAt, r);
     return { p, holes };
   };
-  const pagoda = (p, x, y, s, n) => {
-    for (let i = 0; i < n; i++) {
-      const w = s * (1 - i * .2), yy = y - i * s * .5;
-      p.rect(x - w * .32, yy - s * .34, w * .64, s * .4);
-      p.moveTo(x - w * .68, yy - s * .26); p.quadraticCurveTo(x - w * .3, yy - s * .34, x - w * .2, yy - s * .56); p.lineTo(x + w * .2, yy - s * .56); p.quadraticCurveTo(x + w * .3, yy - s * .34, x + w * .68, yy - s * .26); p.closePath();
-    }
-    p.rect(x - 1.5, y - n * s * .5 - s * .5, 3, s * .5);
-  };
+  // il castello sul colle: cortina merlata e torri
+  const rocca = (p, x, y, s) => { const wall = (a, b, h) => { p.rect(x + a * s, y - h * s, (b - a) * s, h * s + 60); for (let q = a; q < b - .03; q += .14) p.rect(x + q * s, y - (h + .08) * s, .08 * s, .1 * s); }; wall(-1.5, 1.5, .4); wall(-1.62, -1.26, .72); wall(1.26, 1.62, .66); wall(-.2, .24, 1.25); };
   const pine = (p, x, y, s, lean) => {
     p.moveTo(x - s * .05, y + 8); p.quadraticCurveTo(x, y - s * .5, x + lean * s * .5, y - s); p.lineTo(x + lean * s * .5 + 3, y - s); p.quadraticCurveTo(x + s * .07, y - s * .4, x + s * .06, y + 8); p.closePath();
-    for (let i = 0; i < 4; i++) { const k = .45 + i * .18, cx = x + lean * s * .5 * k * k + lean * s * .1, w = s * (.42 - i * .07); p.moveTo(cx + w, y - s * k); p.ellipse(cx, y - s * k, w, s * .075, lean * .12, 0, TAU); }
+    const X = x + lean * s * .5; for (const [d, h, w] of [[-.3, .02, .2], [-.12, -.05, .24], [.08, -.07, .25], [.28, -.01, .21]]) { p.moveTo(X + (d + w) * s, y - s * (1 - h)); p.ellipse(X + d * s, y - s * (1 - h), w * s, s * .1, 0, 0, TAU); }
   };
   const arch = (h, p, x, y, w, ht) => {
-    h.moveTo(x - w * .5, y + 260); h.lineTo(x - w * .5, y - ht); h.lineTo(x - w * .62, y - ht); h.quadraticCurveTo(x - w * .5, y - ht - w * .14, x - w * .3, y - ht - w * .13);
-    h.lineTo(x + w * .3, y - ht - w * .13); h.quadraticCurveTo(x + w * .5, y - ht - w * .14, x + w * .62, y - ht); h.lineTo(x + w * .5, y - ht); h.lineTo(x + w * .5, y + 260); h.closePath();
+    h.moveTo(x - w * .54, y + 260); h.lineTo(x - w * .5, y - ht * .94); h.quadraticCurveTo(x - w * .48, y - ht * 1.04, x - w * .34, y - ht * 1.04); h.quadraticCurveTo(x - w * .24, y - ht * 1.04 - w * .22, x, y - ht * 1.04 - w * .24);
+    h.quadraticCurveTo(x + w * .24, y - ht * 1.04 - w * .22, x + w * .34, y - ht * 1.04); h.quadraticCurveTo(x + w * .48, y - ht * 1.04, x + w * .5, y - ht * .94); h.lineTo(x + w * .54, y + 260); h.closePath();
     h.moveTo(x - w * .36, y + 260); h.lineTo(x - w * .36, y - ht * .62); h.quadraticCurveTo(x - w * .34, y - ht * .9, x, y - ht * .92); h.quadraticCurveTo(x + w * .34, y - ht * .9, x + w * .36, y - ht * .62); h.lineTo(x + w * .36, y + 260); h.closePath();
     p.rect(x - 2, y - ht * .93, 4, ht * .16); bellPath(p, x, y - ht * .8, w * .42);
   };
@@ -84,8 +78,8 @@ const layers = (() => {
   ];
   const valle = [
     { par: .05, k: .2, ...mk(3, 470, 330, 52) },
-    { par: .1, k: .36, ...mk(11, 560, 270, 40, (p, h, f, r) => { for (const x of [420, 1240, 2050]) pagoda(p, x, f(x) + 14, 46, 4); }) },
-    { par: .19, k: .54, ...mk(23, 690, 210, 34, (p, h, f, r) => { arch(h, p, 700, f(700), 250, 330); arch(h, p, 1840, f(1840), 330, 440); pagoda(p, 1280, f(1280) + 20, 90, 3); }) },
+    { par: .1, k: .36, ...mk(11, 560, 270, 40, (p, h, f, r) => { for (const x of [420, 1240, 2050]) x === 1240 ? rocca(p, x, f(x) + 14, 84) : nuraghe(p, x, f(x) + 14, 92); }) },
+    { par: .19, k: .54, ...mk(23, 690, 210, 34, (p, h, f, r) => { arch(h, p, 700, f(700), 250, 330); arch(h, p, 1840, f(1840), 330, 440); for (let i = 0; i < 8; i++) { const x = 1010 + i * 66; casa(p, x, f(x) + 14, 56 + r() * 20, 64 + r() * 60); } }) },
     { par: .34, k: .78, ...mk(37, 770, 190, 30, (p, h, f, r) => { for (let i = 0; i < 13; i++) { const x = 120 + i * 190 + r() * 70; pine(p, x, f(x) + 8, 110 + r() * 110, .5 + r() * .7); } }) },
   ];
   return { valle, notte };
@@ -189,7 +183,7 @@ const makeGrass = () => {
  for (let i = 2; i < GW - 2; i++) for (let j = 1; j < GH; j++) {
   if (!solidT(i, j) || solidT(i, j - 1)) continue;
   const y = j * T, cave = !LV.n && i >= 154 && i < 196 && j > 24, x0 = i * T;
-  if (LV.spikes.some(s => x0 >= s.x - 2 && x0 < s.x + s.w && Math.abs(y - s.y) < 5) || LV.ice.some(s => x0 >= s.x - 2 && x0 < s.x + s.w && Math.abs(y - s.y) < 5)) continue;
+  if (LV.tower || LV.spikes.some(s => x0 >= s.x - 2 && x0 < s.x + s.w && Math.abs(y - s.y) < 5) || LV.ice.some(s => x0 >= s.x - 2 && x0 < s.x + s.w && Math.abs(y - s.y) < 5)) continue;
   for (let n = 0; n < 7; n++) { const h = hash(x0 + n, y); blades.push({ x: x0 + n * 6 + h * 5, y: y + 4, h: ((cave ? 6 : 10) + hash(n, x0) * (cave ? 8 : 17)) * (LV.k === 4 ? .55 : 1), k: Math.floor(hash(x0, n + 3) * 3) + (LV.n ? 6 + 3 * LV.k : x0 >= WX[1] * T ? 6 + 3 * WX.findLastIndex(q => x0 >= q * T) : x0 >= ZX ? 6 : cave ? 3 : 0), b: 0 }); }
   if (hash(i * 3.3, j) < (cave ? .3 : .38)) flowers.push({ x: x0 + 8 + hash(i, 8) * 24, y: y + 2, h: 20 + hash(i, 9) * 22, o: 0, on: false, c: Math.floor(hash(i, 5) * 3), s: hash(i, 6) * 9 });
 }
@@ -209,26 +203,23 @@ function drawTree(x, X, Y, s, dir) {
     br(ex, ey, ang + .3 + r() * .35, len * .74, w * .62, d - 1); br(ex, ey, ang - .35 - r() * .35, len * .7, w * .6, d - 1); if (r() < .4) leaf.push([ex, ey]);
   };
   br(0, 6, -1.32, s * .36, s * .075, 3);
-  for (const [a, b] of leaf) for (let i = 0; i < 26; i++) { const u = r() * TAU, q = Math.sqrt(r()) * s * .15, px = a + Math.cos(u) * q * 1.5, py = b + Math.sin(u) * q * .75; x.fillStyle = (land ? WOODS[land].leaf : X >= ZX ? ['#33456b', '#5b7397', '#9fb6d2', '#e9f1fa'] : ['#7a2c48', '#a83e4a', '#d4603f', '#f0964f'])[Math.min(3, Math.floor(r() * 2.6 + (py < b - q * .2 ? 1 : 0)))]; x.beginPath(); x.ellipse(px, py, 3 + r() * 5, 2 + r() * 3, r() * 3, 0, TAU); x.fill(); }
+  for (const [a, b] of leaf) for (let i = 0; i < 26; i++) { const u = r() * TAU, q = Math.sqrt(r()) * s * .15, px = a + Math.cos(u) * q * 1.5, py = b + Math.sin(u) * q * .75; x.fillStyle = (land ? WOODS[land].leaf : X >= ZX ? ['#33456b', '#5b7397', '#9fb6d2', '#e9f1fa'] : ['#34405a', '#5a7560', '#97a25e', '#ecc672'])[Math.min(3, Math.floor(r() * 2.6 + (py < b - q * .2 ? 1 : 0)))]; x.beginPath(); x.ellipse(px, py, 3 + r() * 5, 2 + r() * 3, r() * 3, 0, TAU); x.fill(); }
   x.restore();
 }
 function villa(x, X, Y, h) {                 // una casa di Mamoiada al posto di un albero
   const V = WOODS[4], r = rng(X | 0), l = [], q = Math.min(150, h * .8); x.save(); x.translate(0, 0); casa(x, r, X, Y + 6, q * 1.05, q * .72, { wall: mix(hex(V.bark[1]), hex(V.soil[0]), .4), dark: hex(V.bark[0]), snow: hex(V.moss[2]) }, l); x.globalCompositeOperation = 'lighter'; for (const [, b, z] of l.map((o, i) => [0, o[1], o[2]])) drawGlow(x, X, b, z * 7, '#ff9a4a', .16); x.restore();
 }
-function drawFrame(x, b) {                 // il portale che regge una campana
-  const s = b.size, w = 92 * s, h = 232 * s, X = b.x, Y = b.y, post = 15 * s;
-  for (const d of [-1, 1]) {
-    const g = x.createLinearGradient(X + d * w - post, 0, X + d * w + post, 0); g.addColorStop(0, '#3c1f38'); g.addColorStop(.45, '#a3473f'); g.addColorStop(1, '#38203c'); x.fillStyle = g;
-    x.beginPath(); x.moveTo(X + d * (w + 8 * s) - post * .8, Y + 6); x.lineTo(X + d * w - post * .55, Y - h); x.lineTo(X + d * w + post * .55, Y - h); x.lineTo(X + d * (w + 8 * s) + post * .8, Y + 6); x.fill();
-    x.fillStyle = '#d99a55'; x.fillRect(X + d * (w + 1 * s) - post * .7, Y - h * .62, post * 1.4, 5 * s); x.fillRect(X + d * (w + 5 * s) - post * .8, Y - h * .2, post * 1.6, 5 * s);
-  }
-  x.fillStyle = '#7d3340'; x.fillRect(X - w * 1.18, Y - h * .86, w * 2.36, 13 * s);
-  const g = x.createLinearGradient(0, Y - h - 34 * s, 0, Y - h + 6 * s); g.addColorStop(0, '#c65f45'); g.addColorStop(1, '#4a2340'); x.fillStyle = g;
-  x.beginPath(); x.moveTo(X - w * 1.5, Y - h - 26 * s); x.quadraticCurveTo(X, Y - h + 4 * s, X + w * 1.5, Y - h - 26 * s); x.lineTo(X + w * 1.36, Y - h + 2 * s); x.quadraticCurveTo(X, Y - h + 16 * s, X - w * 1.36, Y - h + 2 * s); x.closePath(); x.fill();
+function drawFrame(x, b) {                 // il campanile a vela che regge una campana: conci di trachite e tegole
+  const s = b.size, w = 92 * s, h = 214 * s, X = b.x, Y = b.y, q = 19 * s, R = rng(X | 0), body = new Path2D();
+  body.moveTo(X - w - q * 1.25, Y + 6); body.lineTo(X - w - q, Y - h); body.quadraticCurveTo(X - w * .98, Y - h - 30 * s, X - w * .66, Y - h - 30 * s); body.quadraticCurveTo(X - w * .5, Y - h - 88 * s, X, Y - h - 92 * s); body.quadraticCurveTo(X + w * .5, Y - h - 88 * s, X + w * .66, Y - h - 30 * s); body.quadraticCurveTo(X + w * .98, Y - h - 30 * s, X + w + q, Y - h); body.lineTo(X + w + q * 1.25, Y + 6);
+  body.lineTo(X + w - q, Y + 6); body.lineTo(X + w - q, Y - h * .84); body.quadraticCurveTo(X + w * .66, Y - h - 14 * s, X, Y - h - 16 * s); body.quadraticCurveTo(X - w * .66, Y - h - 14 * s, X - w + q, Y - h * .84); body.lineTo(X - w + q, Y + 6); body.closePath();
+  const g = x.createLinearGradient(X - w - q, 0, X + w + q, 0); g.addColorStop(0, '#8a4a4c'); g.addColorStop(.4, '#c98672'); g.addColorStop(1, '#4f2c46'); x.fillStyle = g; x.fill(body); x.save(); x.clip(body);
+  for (let y = Y - h - 100 * s, n = 0; y < Y + 6; y += 17 * s, n++) for (let a = X - w - q * 1.4 + (n % 2) * 13 * s; a < X + w + q * 1.4; a += (24 + R() * 14) * s) { x.fillStyle = R() < .5 ? 'rgba(60,26,54,.2)' : 'rgba(255,214,180,.16)'; x.fillRect(a, y, (20 + R() * 10) * s, 14 * s); } x.restore(); x.strokeStyle = 'rgba(48,22,48,.65)'; x.lineWidth = 2.5; x.stroke(body);
+  x.fillStyle = '#c65f45'; for (const d of [-1, 1]) { x.fillRect(X + d * w - q * 1.5, Y - h * .86, q * 3, 9 * s); x.fillRect(X + d * (w + 1) - q * 1.6, Y - 9 * s, q * 3.2, 14 * s); } x.fillStyle = '#4a2340'; x.fillRect(X - w, Y - h * .9, w * 2, 11 * s); x.fillStyle = '#c65f45'; x.fillRect(X - 2.5 * s, Y - h - 120 * s, 5 * s, 30 * s); x.fillRect(X - 10 * s, Y - h - 112 * s, 20 * s, 5 * s);
 }
-function drawLantern(x, X, Y) {
-  x.fillStyle = '#3b2745'; x.fillRect(X - 5, Y - 34, 10, 38); x.fillRect(X - 13, Y - 6, 26, 10); x.beginPath(); x.moveTo(X - 21, Y - 54); x.quadraticCurveTo(X - 6, Y - 58, X, Y - 72); x.quadraticCurveTo(X + 6, Y - 58, X + 21, Y - 54); x.lineTo(X + 14, Y - 50); x.lineTo(X - 14, Y - 50); x.fill();
-  x.fillStyle = '#ffd38a'; x.fillRect(X - 9, Y - 50, 18, 15); x.fillStyle = '#3b2745'; x.fillRect(X - 1, Y - 50, 2, 15); x.fillRect(X - 13, Y - 36, 26, 4);
+function drawLantern(x, X, Y) {            // edicola di pietra col lume, sotto un tettuccio di coppi
+  x.fillStyle = '#6a3f4a'; x.fillRect(X - 7, Y - 34, 14, 38); x.fillRect(X - 13, Y - 6, 26, 10); x.fillRect(X - 14, Y - 56, 28, 23); x.fillStyle = '#c65f45'; x.beginPath(); x.moveTo(X - 21, Y - 54); x.lineTo(X, Y - 70); x.lineTo(X + 21, Y - 54); x.fill();
+  x.fillStyle = '#ffd38a'; x.beginPath(); x.moveTo(X - 8, Y - 35); x.lineTo(X - 8, Y - 45); x.arc(X, Y - 45, 8, Math.PI, 0); x.lineTo(X + 8, Y - 35); x.fill();
 }
 
 function drawNuraghe(x, X, Y, h) {        // filari di blocchi di basalto con la neve sulle sporgenze
@@ -254,7 +245,7 @@ function bakeChunk(cx, cy) {
     for (let i = 0; i < 60; i++) { const px = wx + 300 + hash(i, 1) * (ww - 520), py = wy + hash(i, 2) * 12 * T; x.fillStyle = `rgba(${hash(i, 4) < .5 ? '92,60,110' : '14,10,30'},.28)`; x.beginPath(); x.ellipse(px, py, 40 + hash(i, 3) * 90, 14 + hash(i, 5) * 40, hash(i, 6) - .5, 0, TAU); x.fill(); }
   } }
   if (!land && X0 + CH > ZX) for (const [a, b, h] of [[343, 30, 300], [440.5, 30, 380]]) if (near(a * T, (b + OY) * T, 900)) drawNuraghe(x, a * T, (b + OY) * T, h);
-  if (LV.n) { for (const [a, b, h, d] of woodTrees) if (near(a, b)) land === 4 && hash(a, 6) < .42 && h > 130 ? villa(x, a, b, h) : drawTree(x, a, b, h, d); for (const v of LV.vines) if (near(v.x, v.y)) vineAnchor(x, v.x, v.y); for (const h of LV.hollows) if (h.x + h.w + TM > X0 && h.x - TM < X0 + CH && h.y - TM < Y0 + CH && h.y + h.h + 60 > Y0) treeBack(x, h); for (const p of LV.wood) if (p.x + p.w + 20 > X0 && p.x - 20 < X0 + CH && near(X0, p.y)) plank(x, p); }
+  if (LV.n) { for (const [a, b, h, d] of woodTrees) if (near(a, b)) land === 4 && hash(a, 6) < .42 && h > 130 ? villa(x, a, b, h) : land === 5 ? hash(a, 6) < .4 && h > 120 ? casaBosa(x, a, b, h) : pino(x, rng(a | 0), a, b, h * .92, 13 + h * .035, H3(WOODS[5].bark), H3(WOODS[5].leaf), d * (.05 + hash(a, 4) * .16), 170) : !land && a < ZX && hash(a, 6) < .55 ? pino(x, rng(a | 0), a, b, h * .92, 13 + h * .035, H3(WOODS[5].bark), H3(['#26384f', '#466a5e', '#8b9d5c', '#f2cd7c']), d * (.05 + hash(a, 4) * .16), 170) : drawTree(x, a, b, h, d); for (const v of LV.vines) if (near(v.x, v.y)) vineAnchor(x, v.x, v.y); for (const h of LV.hollows) if (h.x + h.w + TM > X0 && h.x - TM < X0 + CH && h.y - TM < Y0 + CH && h.y + h.h + 60 > Y0) treeBack(x, h); for (const p of LV.wood) if (p.x + p.w + 20 > X0 && p.x - 20 < X0 + CH && near(X0, p.y)) plank(x, p); }
   else if (land) { const h = LV.worlds[land].heart; if (near(h.x, h.y, 1100)) heartTree(x, land, h.x, h.y); for (const [k, a, b, h, d] of WTREES) if (k === land && near((WX[k] + a) * T, (b + OY) * T)) drawTree(x, (WX[k] + a) * T, (b + OY) * T, h, d); }
   else for (const t of trees) if (near(t[0] * T, (t[1] + OY) * T)) drawTree(x, t[0] * T, (t[1] + OY) * T, t[2], t[3]);
   for (const b of LV.bells) if (near(b.x, b.y, 900)) drawFrame(x, b);

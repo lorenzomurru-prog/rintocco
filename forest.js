@@ -11,6 +11,8 @@ const WOODS = [null,
     win: { top: '#3a2a78', mid: '#c76aa8', low: '#ffd9b8' }, soil: ['#4a2c66', '#170d30'], moss: ['#6d3a84', '#b75fa9', '#ffc9e6'], grass: ['#6a3a86', '#a855a0', '#f3a9d2'], mote: ['#ffc1de', '#ffffff', '#c9b0ff'], water: ['#ffd9f0', '#8a4fa8', '#2e1a58'] },
   { name: 'La notte dei fuochi', top: '#060b28', mid: '#22397a', low: '#9db4e4', fog: '#7d97d2', dark: '#0c1432', leaf: ['#16264c', '#31507f', '#86a3d0', '#f2f7ff'], bark: ['#141a36', '#3b4872', '#1c2548'], sun: '#fbfdff', halo: '#a9c4ff', at: [.68, .25, .075], stars: 1, ray: '#c9dcff', snow: '#d6e4ff',
     win: { top: '#3a1a3c', mid: '#c25a3a', low: '#ffd08a' }, soil: ['#2f3f6a', '#0d1329'], moss: ['#7390c6', '#c6d8f4', '#ffffff'], grass: ['#3e5078', '#7f97bf', '#d5e3f5'], mote: ['#ffffff', '#ffb35c', '#dfeaff'], water: ['#cfe4ff', '#3f6aa8', '#12224a'] },
+  { name: 'Le grandi campane', top: '#2c4b8f', mid: '#d08fa6', low: '#ffdca8', fog: '#f0b8a2', dark: '#2a2348', leaf: ['#234a58', '#3d7a6c', '#8aac5c', '#ffdf90'], bark: ['#2f1f3a', '#7c4646', '#40283e'], sun: '#fff6de', halo: '#ffbf8a', at: [.62, .45, .07], stars: 0, ray: '#ffe6c0', lumi: .4,
+    win: { top: '#2f7fb8', mid: '#ffc79a', low: '#fff3cc' }, soil: ['#8c4442', '#2c1832'], moss: ['#a5523f', '#e08a50', '#ffe2a0'], grass: ['#5b6e3c', '#98a04a', '#ffd98a'], mote: ['#ffe2a8', '#ffffff', '#ff9f86'], water: ['#fff0d4', '#5fa6b4', '#274a7c'] },
 ];
 
 // chioma: masse scure sotto, poi pennellate sempre più chiare verso la luce
@@ -63,8 +65,8 @@ function bakeWood(k, i, sc) {              // i = 0 (lontano) … 3 (vicino), 4 
   const put = (X, m, fn) => { X = (X % FP + FP) % FP; for (const o of [0, X < m ? FP : -FP]) if (!o || X < m || X > FP - m) { x.save(); x.translate(X + o, 0); fn(rng((X * 7 + i * 131 + k * 977) | 0), X); x.restore(); } };
   const lumi = [], CA = V.snow && { wall: mix(fog, mix(dark, BK[1], .8), Math.min(1, dep * 1.15)), dark: mix(fog, dark, dep), snow: mix(fog, hex(V.snow), Math.min(1, .3 + dep)) };
   if (i < 4) {
-    const ground = () => { const g = x.createLinearGradient(0, base - amp, 0, base + (V.snow ? 150 : 260)); g.addColorStop(0, css(V.snow ? mix(fog, hex(V.snow), [.3, .62, .72, .6][i]) : mix(fog, mix(dark, LF[1], .45), dep))); g.addColorStop(1, css(mix(fog, dark, dep * .7))); x.fillStyle = g; x.beginPath(); x.moveTo(0, FH); for (let X = 0; X <= FP; X += 20) x.lineTo(X, gy(X)); x.lineTo(FP, FH); x.fill(); };
-    if (i === 0) {                         // colline e chiome tonde lontane, un nuraghe che spunta
+    if (k === 5) costa(x, i, { put, gy, base, fog, dark, dep, leaf, bark, lumi, V }); const ground = () => { const g = x.createLinearGradient(0, base - amp, 0, base + (V.snow ? 150 : 260)); g.addColorStop(0, css(V.snow ? mix(fog, hex(V.snow), [.3, .62, .72, .6][i]) : mix(fog, mix(dark, LF[1], .45), dep))); g.addColorStop(1, css(mix(fog, dark, dep * .7))); x.fillStyle = g; x.beginPath(); x.moveTo(0, FH); for (let X = 0; X <= FP; X += 20) x.lineTo(X, gy(X)); x.lineTo(FP, FH); x.fill(); };
+    if (k === 5) { } else if (i === 0) {   // colline e chiome tonde lontane, un nuraghe che spunta
       const NX = [0, 1320, 1740, 1760, 700][k]; ground(); for (let n = 0; n < 40; n++) put(n * 65 + hash(n, k) * 40, 140, (r, X) => { if (Math.abs(X - NX) > 210) crown(x, r, 0, gy(X) - 18, 46 + r() * 50, 44 + r() * 56, leaf, 70); });
       put(NX, 420, () => { const Y = gy(NX) - 26, C = mix(fog, dark, .42), D = mix(fog, dark, .3); x.fillStyle = css(D); x.beginPath(); x.moveTo(-400, Y + 130); x.quadraticCurveTo(-190, Y - 6, 0, Y - 10); x.quadraticCurveTo(190, Y - 6, 400, Y + 130); x.fill();
         for (const [d, h, w] of [[-96, 104, 50], [92, 88, 46], [0, 190, 72]]) { x.fillStyle = css(C); x.beginPath(); x.moveTo(d - w, Y + 6); x.quadraticCurveTo(d - w * .8, Y - h * .6, d - w * .66, Y - h); x.lineTo(d - w * .78, Y - h - 14); x.lineTo(d + w * .78, Y - h - 14); x.lineTo(d + w * .66, Y - h); x.quadraticCurveTo(d + w * .8, Y - h * .6, d + w, Y + 6); x.fill(); x.strokeStyle = css(D, .7); x.lineWidth = 2; for (let q = 14; q < h; q += 15) { x.beginPath(); x.moveTo(d - w * .85 + q * .1, Y - q); x.lineTo(d + w * .85 - q * .1, Y - q); x.stroke(); } }
@@ -89,7 +91,7 @@ function bakeWood(k, i, sc) {              // i = 0 (lontano) … 3 (vicino), 4 
       if (i === 2 && k < 4) for (const X of [430, 1500, 2230]) put(X, 200, () => domus(x, 0, gy(X) + 14, 66, mix(fog, mix(dark, BK[1], .5), .72)));
       if (i === 3 && k < 4) { x.globalCompositeOperation = 'destination-over'; const g = x.createLinearGradient(0, 0, 0, 240); g.addColorStop(0, css(leaf[0], .85)); g.addColorStop(1, css(leaf[0], 0)); x.fillStyle = g; x.fillRect(0, 0, FP, 240); x.globalCompositeOperation = 'source-over'; }
     }
-    x.globalCompositeOperation = 'source-atop'; const g = x.createLinearGradient(0, 380, 0, base + 60); g.addColorStop(0, css(fog, 0)); g.addColorStop(1, css(fog, [.55, .5, .36, .2][i] * (k === 4 ? .7 : 1))); x.fillStyle = g; x.fillRect(0, 0, FP, FH);
+    x.globalCompositeOperation = 'source-atop'; const g = x.createLinearGradient(0, 380, 0, base + 60); g.addColorStop(0, css(fog, 0)); g.addColorStop(1, css(fog, [.55, .5, .36, .2][i] * (k === 4 ? .7 : k === 5 ? .45 : 1))); x.fillStyle = g; x.fillRect(0, 0, FP, FH);
     if (lumi.length) { x.globalCompositeOperation = 'lighter'; for (const [a, b, q] of lumi) { drawGlow(x, a, b, q * 5, '#ff9a4a', .55); x.fillStyle = 'rgba(255,190,96,.55)'; x.fillRect(a - q * .45, b - q * .85, q * .9, q * 1.5); } x.globalCompositeOperation = 'source-over'; }
   } else {                                 // primo piano: sagome sfocate di felci, rami e foglie
     const ink = mix(dark, [0, 0, 0], .25);
@@ -115,7 +117,7 @@ function drawForest(c, W, H, cam, k, dawn, t, sc = .72) {
   const V = WOODS[k], m = n => mix(hex(V[n]), hex(V.win[n]), dawn), fog = mix(hex(V.fog), m('low'), dawn * .5);
   let g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, css(m('top'))); g.addColorStop(.48, css(m('mid'))); g.addColorStop(.82, css(m('low'))); c.fillStyle = g; c.fillRect(0, 0, W, H);
   if (V.stars) { c.fillStyle = '#fff'; for (const s of stars) { c.globalAlpha = (1 - dawn * .7) * (.35 + .35 * Math.sin(t * 1.3 + s[3])); c.fillRect(s[0] * W, s[1] * H, s[2], s[2]); } c.globalAlpha = 1; }
-  const sx = W * V.at[0] - (cam.x - (LV.n ? 0 : WX[k] * T)) * .014, sy = H * V.at[1] - (cam.y - 800) * .03, sr = H * V.at[2];
+  const sx = W * V.at[0] - (cam.x - (LV.n ? 0 : (WX[k] || 0) * T)) * .014, sy = H * V.at[1] - (cam.y - 800) * .03, sr = H * V.at[2];
   c.globalCompositeOperation = 'lighter'; drawGlow(c, sx, sy, H * 1.05, V.halo, .55 + dawn * .2); drawGlow(c, sx, sy, sr * 3.4, V.sun, .55); c.globalCompositeOperation = 'source-over';
   c.fillStyle = V.sun; c.beginPath(); c.arc(sx, sy, sr, 0, TAU); c.fill(); if (k === 3) { c.save(); c.clip(); c.fillStyle = 'rgba(214,150,214,.3)'; for (const [a, b, q] of [[-.35, -.2, .26], [.25, .3, .32], [.3, -.42, .16], [-.2, .5, .18]]) { c.beginPath(); c.arc(sx + a * sr, sy + b * sr, q * sr, 0, TAU); c.fill(); } c.restore(); }
   const cl = cloudSprite(fog), PAR = [.05, .12, .22, .4];
@@ -125,6 +127,7 @@ function drawForest(c, W, H, cam, k, dawn, t, sc = .72) {
     if (k === 2 && i === 1) for (const [X, h, w] of [[620, 300, 46], [1950, 380, 60]]) {   // cascate
       for (let x = ((X - cam.x * .17) % 2200 + 2200) % 2200 - 200; x < W + 100; x += 2200) { const y = oy + 470, q = c.createLinearGradient(x, 0, x + w, 0); q.addColorStop(0, 'rgba(255,255,255,0)'); q.addColorStop(.5, 'rgba(255,255,255,.62)'); q.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = q; c.fillRect(x, y, w, h); c.strokeStyle = '#fff'; c.lineWidth = 2; for (let n = 0; n < 9; n++) { const u = (hash(n, X) + t * .55) % 1; c.globalAlpha = .6 * Math.sin(u * Math.PI); c.beginPath(); c.moveTo(x + w * (.15 + n * .08), y + h * u * .85); c.lineTo(x + w * (.15 + n * .08), y + h * (u * .85 + .15)); c.stroke(); } c.globalAlpha = 1; drawGlow(c, x + w / 2, y + h, 110, '#ffffff', .5); }
     }
+    if (k === 5) costaViva(c, W, H, cam, i, oy, sx, V, t);
     if (k === 4 && FALO[i]) {              // i falò tra le case, con le sagome che danzano attorno
       const ox = -((cam.x * PAR[i] + i * 830) % FP + FP) % FP; for (const [X, Y, z] of FALO[i]) for (let a = ox + X; a < W + 200; a += FP) if (a > -200) { const y = oy + Y; c.globalCompositeOperation = 'lighter'; drawGlow(c, a, y - 50 * z, 270 * z, '#ff6a24', .36 + .05 * Math.sin(t * 7 + X)); c.globalCompositeOperation = 'source-over';
         for (let n = 0; n < 5; n++) { const u = (t * .1 + n / 5) % 1; c.globalAlpha = .16 * Math.sin(u * Math.PI); c.drawImage(cl, a - (50 + u * 90) * z + Math.sin(u * 5 + n) * 24, y - (90 + u * 330) * z, (100 + u * 180) * z, (50 + u * 90) * z); } c.globalAlpha = 1;
@@ -134,7 +137,7 @@ function drawForest(c, W, H, cam, k, dawn, t, sc = .72) {
       const y = oy + 872, h = Math.max(0, H - y); if (h > 4 && y > 40) { const cvs = c.canvas, z = cvs.height / H, q = Math.min(h, y); c.save(); c.translate(0, y); c.scale(1, -1); c.globalAlpha = .82; c.drawImage(cvs, 0, (y - q) * z, cvs.width, q * z, 0, -q, W, q); c.restore(); g = c.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, css(fog, .5)); g.addColorStop(.25, css(m('mid'), .3)); g.addColorStop(1, css(m('top'), .75)); c.fillStyle = g; c.fillRect(0, y, W, h);
         c.globalCompositeOperation = 'lighter'; c.strokeStyle = V.sun; c.lineCap = 'round'; for (let n = 0; n < 46; n++) { const u = hash(n, 5), Y = y + 5 + u * u * h, s = 10 + u * 60, X = sx + (hash(n, 6) - .5) * (60 + u * 330) + Math.sin(t * .8 + n) * 9; c.globalAlpha = .16 + .3 * Math.max(0, Math.sin(t * 1.6 + n * 1.7)); c.lineWidth = 1.2 + u * 2.4; c.beginPath(); c.moveTo(X - s, Y); c.lineTo(X + s, Y); c.stroke(); } c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; }
     }
-    mist(i, oy + [760, 800, 850, 930][i], [.5, .42, .34, .22][i]);
+    mist(i, oy + [760, 800, 850, 930][i], [.5, .42, .34, .22][i] * (k === 5 ? .45 : 1));
     if (i === 2) {                         // lame di luce tra i tronchi
       c.globalCompositeOperation = 'lighter'; for (let n = 0; n < 8; n++) { const X = ((n * 263 + hash(n, 9) * 150 - cam.x * .16) % (W + 700) + W + 700) % (W + 700) - 250, w = 26 + hash(n, 3) * 74, a = (.1 + .07 * Math.sin(t * .35 + n * 2)) * (1 + dawn * .8), D = (X - sx) * .32; for (const e of [1, .55]) { g = c.createLinearGradient(0, 0, 0, H * .95); g.addColorStop(0, css(hex(V.ray), a)); g.addColorStop(1, css(hex(V.ray), 0)); c.fillStyle = g; c.beginPath(); c.moveTo(X - w * e * .5, -10); c.lineTo(X + w * e * .5, -10); c.lineTo(X + D + w * e * 1.5, H); c.lineTo(X + D - w * e * 1.5, H); c.fill(); } } c.globalCompositeOperation = 'source-over';
     }
@@ -169,7 +172,7 @@ function drawSeed(c, m, ready, t) {
   c.globalCompositeOperation = 'lighter'; drawGlow(c, m.x, y, 78, '#ff9fe0', .7); drawGlow(c, m.x, y, 30, '#ffffff', .8); c.globalCompositeOperation = 'source-over'; c.save(); c.translate(m.x, y); c.rotate(t * .8); for (let i = 0; i < 6; i++) { c.rotate(TAU / 6); c.fillStyle = i % 2 ? '#ffd6ef' : '#ffffff'; c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(7, -8, 0, -18); c.quadraticCurveTo(-7, -8, 0, 0); c.fill(); } c.fillStyle = '#ffd36e'; c.beginPath(); c.arc(0, 0, 4.5, 0, TAU); c.fill(); c.restore();
 }
 function drawSpring(c, p, on, t, k) {      // il punto di riposo: una domus che si accende, nella notte un falò
-  if (k === 4) return drawFire(c, p.x, p.y, .9, t + p.x, on);
+  if (k === 4) return drawFire(c, p.x, p.y, .9, t + p.x, on); if (k === 5) return drawCampanella(c, p, on, t);
   domus(c, p.x + 46, p.y, 40, woodMood ? mix(hex(WOODS[k].bark[1]), [255, 255, 255], .12) : hex(k === 1 ? '#2a5e68' : k === 2 ? '#8a7358' : '#6b4a86'), on > .5 ? '#ffc46a' : '#8a6a5a'); if (on > .02) { c.globalCompositeOperation = 'lighter'; drawGlow(c, p.x + 46, p.y - 14, 130 + Math.sin(t * 6) * 5, '#ffb45c', .7 * on); c.globalCompositeOperation = 'source-over'; }
 }
 function heartTree(x, k, X, Y) {           // il grande albero in fondo al bosco (dipinto nel terreno)
