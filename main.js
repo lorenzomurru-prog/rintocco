@@ -23,7 +23,7 @@ function begin(from) {
   if (demo && !S.zone && !S.w) { S.broke = true; S.x = S.px = S.sx = 197 * T; S.y = S.py = S.sy = LV.harp.y; } if (from) from.got.forEach((v, i) => { if (i < got.length) got[i] = v ? 1 : 0; });
   nGot = got.reduce((a, b) => a + b, 0); playT = from?.playT || 0; falls = from?.falls || 0; sinceHeal = 0;
   lit = LV.bells.map((_, i) => S.bells >> i & 1); parts = []; waves = []; trail = []; earInit = false; for (const f of flowers) { f.o = 0; f.on = false; }
-  cam.fx = S.x; cam.fy = S.y; snap = true; stage = S.cp + 1; mode = 'play'; stop = 0; trauma = 0; Snd.layer(S.zone ? 0 : S.w ? 1 : S.cp + 1); show(null); hud(); cv.focus();
+  cam.fx = S.x; cam.fy = S.y; snap = true; stage = S.cp + 1; mode = 'play'; stop = 0; trauma = 0; Snd.layer(S.zone ? 0 : S.w ? 1 : S.cp + 1); Snd.land(S.zone ? 4 : SITE(S.w)); show(null); hud(); cv.focus();
   if (!demo && !S.w && !S.zone) from ? say('Le quattro campane', 'Si riparte dall’ultima campana.', 4) : say('Le quattro campane', 'Hai tutte le voci. Risveglia le campane una a una: la partita si salva a ogni rintocco.', 7);
 }
 let snap = true, strum = -1, nTot = 0, escX = 0, escK = 0, beatT = 0; const springK = [1, 0, 0, 0]; let shSq = [], lvN = 0, exitK = 0, drSq = [], goSw = [], stK = [1, 0], muA = [], muK = 0, piOn = [], zipT = 0, told = new Set(); const SITE = k => k % 5;   // il mondo 5 del motore è la tappa 0 della mappa
@@ -98,7 +98,7 @@ $('toCp').onclick = () => { pause(false); S.hp = 0; respawn(S); snap = true; hud
 $('again').onclick = () => { if (!demo) try { localStorage.removeItem(KEY); } catch { } if (!demo) save = null; begin(demo ? last : null); };
 $('restart').onclick = () => { Snd.pause(false); $('again').onclick(); };
 // alla schermata iniziale: prima salva, così «Continua» riparte dall'ultima campana
-function title() {
+function title() { Snd.land(-1);
   $('cont').hidden = !save; S = newState(); setLand(0); fit(); S.x = S.px = LV.bells[3].x - 150; S.y = S.py = LV.bells[3].y; stage = .8;
   parts = []; waves = []; trail = []; lit.fill(0); flash = trauma = stop = 0; earInit = false; snap = true; mode = 'title'; portraits(); $('say').classList.remove('on'); clearInput(); show('title');
 }
@@ -289,6 +289,7 @@ function frameDraw(dt, k) {
   // particelle e onde sonore
   c.globalCompositeOperation = 'lighter'; parts = parts.filter(p => (p.life -= dt) > 0); for (const p of parts) { const d = Math.exp(-p.drag * dt); p.vx *= d; p.vy = p.vy * d + p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; const a = p.life / p.max; if (p.sq) { c.globalCompositeOperation = 'source-over'; c.globalAlpha = a; c.fillStyle = p.col; c.save(); c.translate(p.x, p.y); c.rotate(p.life * 9); c.fillRect(-p.r / 2, -p.r / 2, p.r, p.r * .7); c.restore(); c.globalCompositeOperation = 'lighter'; } else drawGlow(c, p.x, p.y, p.r * (p.soft ? 2.4 - a : 1.7), p.col, a * (p.a || 1)); }
   waves = waves.filter(w => (w.t += dt) < w.dur); for (const w of waves) { const u = w.t / w.dur, e = w.lin ? u : 1 - (1 - u) ** 2.4; w.r = w.R * e; c.globalAlpha = (1 - u) ** (w.lin ? .8 : 1.5) * .8; c.strokeStyle = w.col; c.lineWidth = w.w * (1 - u) + 1; c.beginPath(); c.arc(w.x, w.y, w.r, 0, TAU); c.stroke(); c.globalAlpha *= .25; c.lineWidth *= 5; c.beginPath(); c.arc(w.x, w.y, w.r * .96, 0, TAU); c.stroke(); } c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+  Snd.veil(muK, !S.w && !S.zone);
   if (LV.mutes.length) { LV.mutes.forEach((m, i) => { muA[i] += ((hushed(S, i) ? 0 : 1) - muA[i]) * Math.min(1, dt * 4); if (on(m.x, m.r + 60)) drawMute(c, m, muA[i], t); }); muK += ((S.mu ? 1 : 0) - muK) * Math.min(1, dt * 6); }
   // la fuga: battito sempre più fitto; al risveglio del cuore il buio si ritira
   if (Wd) {

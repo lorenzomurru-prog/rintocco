@@ -2,7 +2,7 @@
 
 Un platform d'atmosfera per browser, ispirato all'umore di *Ori and the Blind Forest* ma con un mondo suo: grandi campane mute da risvegliare sulla costa di Bosa, boschi fatati con le domus de janas e una notte d'inverno legata alle tradizioni della Sardegna.
 
-JavaScript e Canvas 2D, senza librerie né build. Grafica, musica ed effetti sono generati dal codice; solo i caratteri tipografici arrivano da Google Fonts.
+JavaScript e Canvas 2D, senza librerie né build. Grafica, musica ed effetti sono generati dal codice, tranne il brano della costa di Bosa, che è un file audio; i caratteri tipografici arrivano da Google Fonts.
 
 ## Giocare
 
@@ -97,7 +97,8 @@ Funziona anche con gamepad e comandi a schermo su telefono.
 - `art.js`: disegno procedurale
 - `map.js`: mappa dell'isola e racconto
 - `sw.js`, `manifest.json`: installazione e gioco senza rete
-- `audio.js`: suoni e musica sintetizzati
+- `audio.js`: suoni e musica sintetizzati, e il brano di Bosa che si ripete senza stacchi
+- `bosa.mp3`: la musica della costa di Bosa, generata con l'intelligenza artificiale (ElevenLabs Music)
 - `main.js`: ciclo di gioco, comandi, interfaccia
 
 ## Nota
@@ -106,4 +107,4 @@ Maschere e costumi sono una stilizzazione, non una riproduzione fedele dei Mamut
 
 ## Licenza
 
-[MIT](LICENSE)
+[MIT](LICENSE) per il codice e la grafica. Il brano `bosa.mp3` è escluso: vedi [LICENZA-MUSICA.md](LICENZA-MUSICA.md).
