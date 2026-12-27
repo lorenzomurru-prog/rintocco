@@ -1,6 +1,6 @@
 'use strict';
 // Janas: suono sintetizzato con WebAudio. La musica cresce a ogni campana risvegliata.
-// Bosa ha un brano registrato (bosa.mp3): finché non è pronto, o se manca la rete, suona quella sintetizzata.
+// Ogni mondo ha un brano registrato: finché non è pronto, o se manca la rete, suona quella sintetizzata.
 const Snd = (() => {
   let ac, master, mus, sfx, rev, wind, syn, synR, musR, sfxR, land = -1, tk = null, third = 1.2, layer = 0, timer, beat = 0, next = 0; const vol = { mus: .7, sfx: .8 };
   const MINOR = [0, 3, 5, 7, 10], MAJOR = [0, 2, 4, 7, 9]; let SC = MINOR; const f = n => 146.83 * 2 ** ((SC[((n % 5) + 5) % 5] + 12 * Math.floor(n / 5)) / 12);
@@ -28,12 +28,18 @@ const Snd = (() => {
   function hiss(a, b, dur, v, q = 1) { const s = ac.createBufferSource(); s.buffer = noise(dur + .05); const p = ac.createBiquadFilter(); p.type = 'bandpass'; p.Q.value = q; p.frequency.setValueAtTime(a, ac.currentTime); p.frequency.exponentialRampToValueAtTime(b, ac.currentTime + dur); const g = ac.createGain(); g.gain.setValueAtTime(v, ac.currentTime); g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + dur); s.connect(p).connect(g).connect(sfx); s.start(); }
   function pad(n, dur, at) { for (const d of [-4, 5]) { const o = ac.createOscillator(), l = ac.createBiquadFilter(), g = ac.createGain(); o.type = 'sawtooth'; o.frequency.value = f(n); o.detune.value = d; l.type = 'lowpass'; l.frequency.value = 380 + layer * 170; g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(.034, at + dur * .4); g.gain.linearRampToValueAtTime(0, at + dur); o.connect(l).connect(g); g.connect(syn); g.connect(synR); o.start(at); o.stop(at + dur); } }
   // ---------- brano registrato ----------
-  // si ripete da `a` per `len` secondi, con una dissolvenza di `x` secondi sul giunto
-  const TRK = { 0: { src: 'bosa.mp3', a: 4.75, len: 88.25, x: 2.5, v: .42 } };
+  // parte da `s`, poi si ripete da `a` per `len` secondi, con una dissolvenza di `x` secondi sul giunto; `sc` è la scala su cui si accordano gli effetti
+  const TRK = {
+    0: { src: 'bosa.mp3', sc: MAJOR, s: 0, a: 4.75, len: 88.25, x: 2.5, v: .42 },
+    1: { src: 'janas.mp3', sc: MINOR, s: 0, a: 13.37, len: 60, x: 2.5, v: .48 },
+    2: { src: 'sughereta.mp3', sc: MAJOR, s: 10.5, a: 13.06, len: 70, x: 2.5, v: .48 },
+    3: { src: 'lago.mp3', sc: MAJOR, s: 0, a: 19.54, len: 66.46, x: 2.5, v: .58 },
+    4: { src: 'fuochi.mp3', sc: MINOR, s: 0, a: 24, len: 66, x: 2.5, v: .52 },
+  };
   const curve = fn => Float32Array.from({ length: 65 }, (_, i) => fn(i / 64 * Math.PI / 2)), IN = curve(Math.sin), OUT = curve(Math.cos);
   const fade = (p, v, s) => { const t = ac.currentTime; p.cancelScheduledValues(t); p.setTargetAtTime(v, t, s); };
   function go(k) {
-    const q = TRK[land = k]; SC = q ? MAJOR : MINOR; third = q ? 1.25 : 1.2; if (!ac || tk?.k === k) return;
+    const q = TRK[land = k]; SC = q ? q.sc : MINOR; third = SC === MAJOR ? 1.25 : 1.2; if (!ac || tk?.k === k) return;
     if (tk) { const o = tk; tk = null; next = ac.currentTime + .1; if (o.buf) { fade(o.out.gain, 0, .4); fade(syn.gain, 1, .8); fade(synR.gain, 1, .8); setTimeout(() => { o.on.forEach(s => s.stop()); o.out.disconnect(); }, 2600); } }
     if (!q) return; const me = tk = { k, q, n: 0, at: 0, on: new Set(), v: 0 };
     fetch(q.src).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => new Promise((y, n) => ac.decodeAudioData(b, y, n))).then(b => {
@@ -43,7 +49,7 @@ const Snd = (() => {
   }
   function spin() {                          // mette in fila il giro successivo con qualche secondo d'anticipo
     while (tk.at < ac.currentTime + 4) {
-      const { q } = tk, from = tk.n ? q.a : 0, t = Math.max(tk.at, ac.currentTime + .02), L = q.a + q.len - from, s = ac.createBufferSource(), g = ac.createGain(), on = tk.on;
+      const { q } = tk, from = tk.n ? q.a : q.s, t = Math.max(tk.at, ac.currentTime + .02), L = q.a + q.len - from, s = ac.createBufferSource(), g = ac.createGain(), on = tk.on;
       s.buffer = tk.buf; s.connect(g).connect(tk.lp); g.gain.setValueCurveAtTime(IN, t, q.x); g.gain.setValueCurveAtTime(OUT, t + L, q.x);
       s.start(t, from, L + q.x); on.add(s); s.onended = () => { on.delete(s); g.disconnect(); }; tk.at = t + L; tk.n++;
     }
