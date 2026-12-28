@@ -294,8 +294,7 @@ function drawBell(c, X, Y, s, swing, lit, t) { // Y = sospensione
   c.restore(); c.restore();
 }
 
-// ---------- Eco, il personaggio ----------
-const ears = [0, 1].map(() => Array.from({ length: 8 }, () => ({ x: 0, y: 0 })));
+// ---------- i personaggi ----------
 const earA = [.4, 1.75]; let earInit = false;
 // Ogni figura è disegnata rivolta a destra con i piedi in (0,0); «a» è l'angolo delle parti che svolazzano
 function drawJana(c, { S, t, ph, u, a, shut }) {
@@ -316,6 +315,66 @@ function drawJana(c, { S, t, ph, u, a, shut }) {
   c.fillStyle = '#2b1520'; c.beginPath(); c.moveTo(-8, -43); c.bezierCurveTo(-9, -57, 9, -58, 11, -46); c.quadraticCurveTo(5, -47, 3, -51); c.quadraticCurveTo(-1, -45, -5, -44); c.closePath(); c.fill();
   c.fillStyle = '#fff6e2'; c.beginPath(); c.moveTo(6, -56.5); c.bezierCurveTo(-8, -62, -15, -50, -10, -39); c.quadraticCurveTo(-8, -52, 6, -56.5); c.fill(); c.strokeStyle = '#ffc24d'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(6, -56.5); c.quadraticCurveTo(-8, -52, -10, -39); c.stroke();
   c.fillStyle = '#2a1638'; c.beginPath(); c.ellipse(6.6, -42.5, 1.7, shut ? .4 : 2.8, 0, 0, TAU); c.fill(); if (!shut) { c.fillStyle = '#fff'; c.beginPath(); c.arc(7.2, -43.7, .75, 0, TAU); c.fill(); } c.fillStyle = 'rgba(226,84,70,.45)'; c.beginPath(); c.ellipse(4, -38.6, 2.3, 1.3, 0, 0, TAU); c.fill(); c.fillStyle = '#ffc24d'; c.beginPath(); c.arc(-3.4, -38.6, 1.7, 0, TAU); c.fill();
+}
+// Il muflone: mantello rossiccio, sella e calze chiare, corna a spirale.
+// Una posa è: [beccheggio, testa x, y, inclinazione, zoccoli (anteriore vicino, lontano, posteriore vicino, lontano) x, y]
+const POSE = {
+  up: [-.36, 0, -1, -.06, 15, -11, 11, -7, -13, -1, -17, -4], down: [.17, 0, 0, .1, 11, -1, 15, -5, -8, -8, -12, -5],
+  dash: [.08, 2, 6, .74, 17, -5, 20, -10, -22, -7, -25, -11], glide: [.02, 0, -1, -.1, 18, -9, 14, -13, -16, -9, -20, -13],
+  hang: [-1, -1, -2, .6, 12, -33, 9, -39, -6, -2, -1, -5],
+};
+function drawHorn(c, X, Y, R, w, far) {    // parte dalla fronte, gira all'indietro e torna avanti sotto l'orecchio
+  const N = 28, at = i => { const u = i / N, a = -.75 - u * 5.1, q = R * (1 + .08 * Math.sin(u * 3) + u ** 3 * .22), z = w * Math.pow(1 - u, .55) + .45; return [Math.cos(a), Math.sin(a), q, z]; }, L = [], I = [];
+  for (let i = 0; i <= N; i++) { const [k, n, q, z] = at(i); L.push([X + k * (q + z), Y + n * (q + z)]); I.unshift([X + k * (q - z), Y + n * (q - z)]); }
+  const g = c.createLinearGradient(X - R, Y - R - w, X + R * .4, Y + R + w); if (far) { g.addColorStop(0, '#c98d52'); g.addColorStop(1, '#8a5236'); } else { g.addColorStop(0, '#fff6d8'); g.addColorStop(.5, '#f7d596'); g.addColorStop(1, '#eebd78'); }
+  c.fillStyle = g; c.beginPath(); [...L, ...I].forEach((p, i) => i ? c.lineTo(...p) : c.moveTo(...p)); c.closePath(); c.strokeStyle = far ? 'rgba(66,26,30,.5)' : 'rgba(84,32,30,.75)'; c.lineWidth = 1.7; c.stroke(); c.fill();
+  c.strokeStyle = far ? 'rgba(70,32,28,.45)' : 'rgba(128,66,36,.6)'; c.lineWidth = 1.1; for (let i = 2; i < N - 3; i += 2) { const [k, n, q, z] = at(i); c.beginPath(); c.moveTo(X + k * (q - z * .7), Y + n * (q - z * .7)); c.lineTo(X + k * (q + z * .92), Y + n * (q + z * .92)); c.stroke(); }
+}
+function drawMuflone(c, { S, A, dt, t, ph, u, a, shut }) {
+  const air = !S.ground, hang = S.vn >= 0 || S.rp >= 0 || S.gf >= 0, wall = air && !hang && S.wall && Math.sign(S.wall) === S.face && !(S.dash > 0), W = A.mw ||= {};
+  const to = (n, v, q) => W[n] = W[n] === undefined ? +v : W[n] + (v - W[n]) * (1 - Math.exp(-q * dt)), wAir = to('air', air, 20), wDown = to('down', S.vy > 0, 11), wDash = to('dash', S.dash > 0, 34), wGl = to('gl', S.gliding, 13), wHang = to('hang', hang, 18), wWall = to('wall', wall && (S.vy > 0 || W.wall > .3), 20);
+  // al passo le zampe si muovono in diagonale, al galoppo a coppie
+  const gal = u * u, leg = (x0, o) => [x0 + Math.sin(ph + o) * 11 * u, -Math.max(0, Math.cos(ph + o)) * 8.5 * u], rock = Math.sin(ph + .7) * .13 * gal, br = Math.sin(t * 2.4) * (1 - u), P = [rock, u * 1.5, br * .5 - Math.abs(Math.cos(ph)) * 1.5 * u, u * .08 - rock * .7, ...leg(8.5, 0), ...leg(12, Math.PI - gal * 2.5), ...leg(-7.5, Math.PI + gal * .1), ...leg(-11.5, gal * 3.7)];
+  const mix2 = (Q, w) => { if (w > .002) for (let i = 0; i < 12; i++) P[i] += (Q[i] - P[i]) * w; };
+  mix2(POSE.up, wAir * (1 - wDown) / Math.max(.001, 1 - wAir * wDown)); mix2(POSE.down, wAir * wDown); mix2(POSE.glide, wGl); mix2(POSE.dash, wDash); mix2(POSE.hang, wHang);
+  if (S.vn >= 0) c.translate(-9 * wHang, 0); if (wHang > .01) { const k = clamp(S.vx / 500, -1, 1) * S.face * 9 * wHang; P[8] -= k; P[10] -= k * .8; P[9] += Math.sin(t * 5) * wHang; }
+  if (wWall > .002) {                      // in parete: ci sta dritto sopra, con gli zoccoli sulla roccia
+    const q = Math.sin(t * 9) * 1.2; mix2([0, 1, 0, .3, 9, q, 14, -2 - q, -7, -q, -13, q], wWall); c.translate(14.5 * wWall, -21 * wWall); c.rotate(-1.42 * wWall);
+  }
+  const pit = P[0], bob = P[2] * .7 + br * .4, rot = (X, Y) => { const k = Math.cos(pit), n = Math.sin(pit), y = Y + 23; return [X * k - y * n, X * n + y * k - 23 + bob]; }, wag = Math.sin(t * 7) * .12 * u + Math.sin(t * 2.2) * .05;
+  c.lineCap = c.lineJoin = 'round';
+  const limb = (X, Y, hx, hy, bend, far) => {   // coscia, stinco con la calza chiara, zoccolo
+    const [x0, y0] = rot(X, Y), dx = hx - x0, dy = hy - 1.6 - y0, d = Math.hypot(dx, dy) || 1, l = 9.7, h = Math.sqrt(Math.max(0, l * l - d * d / 4)) * bend, kx = x0 + dx / 2 + dy / d * h, ky = y0 + dy / 2 - dx / d * h, ex = x0 + dx, ey = y0 + dy;
+    c.strokeStyle = far ? '#7c3b2b' : '#c0662f'; c.lineWidth = 7; c.beginPath(); c.moveTo(x0, y0); c.lineTo(lerp(x0, kx, .75), lerp(y0, ky, .75)); c.stroke(); c.lineWidth = 4.6; c.beginPath(); c.moveTo(lerp(x0, kx, .5), lerp(y0, ky, .5)); c.lineTo(kx, ky); c.stroke();
+    c.strokeStyle = far ? '#cfa798' : '#fff0dc'; c.lineWidth = 3.9; c.beginPath(); c.moveTo(kx, ky); c.lineTo(ex, ey); c.stroke();
+    c.strokeStyle = '#2a1420'; c.lineWidth = 4.2; c.beginPath(); c.moveTo(ex + .2, ey + .2); c.lineTo(ex + 1.8, ey + .2); c.stroke();
+  };
+  limb(6, -20, P[6], P[7], 1, true); limb(-9, -20, P[10], P[11], -1, true);
+  c.save(); c.translate(0, -23 + bob); c.rotate(pit); c.translate(0, 23);
+  // coda corta
+  c.fillStyle = '#5b2620'; c.save(); c.translate(-15, -29); c.rotate(.5 - a * .5 + wag * 2); c.beginPath(); c.ellipse(-3.4, 0, 4.6, 2.3, 0, 0, TAU); c.fill(); c.restore();
+  // planando la lana della sella si gonfia come una nuvola
+  if (wGl > .03) { c.fillStyle = '#f1d3b8'; c.beginPath(); for (let i = 0; i < 9; i++) { const q = Math.PI * (1.08 - i / 8 * 1.12), z = (5.2 + (i % 2) * 1.5) * wGl, X = -2 + Math.cos(q) * 16 * (.7 + .3 * wGl), Y = -29 - Math.sin(q) * 12 * wGl + Math.sin(t * 6 + i) * .7; c.moveTo(X + z, Y); c.arc(X, Y, z, 0, TAU); } c.fill(); c.fillStyle = '#fff4e2'; c.beginPath(); c.ellipse(-2, -32 - 5 * wGl, 15, 9.5 * wGl, 0, 0, TAU); c.fill(); }
+  let g = c.createLinearGradient(0, -37, 0, -12); g.addColorStop(0, '#eda45c'); g.addColorStop(.55, '#c46a33'); g.addColorStop(1, '#8f4329'); c.fillStyle = g;
+  c.beginPath(); c.moveTo(-16, -25); c.bezierCurveTo(-17, -35, -10, -36, -3, -35); c.bezierCurveTo(3, -34.4, 8, -37, 12, -33); c.bezierCurveTo(16, -28, 14, -17, 8, -14); c.bezierCurveTo(2, -12.5, -6, -14.5, -10, -13.5); c.bezierCurveTo(-15, -14, -16.5, -19, -16, -25); c.fill();
+  c.save(); c.clip(); c.fillStyle = '#ffeed6'; c.beginPath(); c.ellipse(-1, -12.5, 14, 4.6, 0, 0, TAU); c.ellipse(-19, -24, 5, 6.5, 0, 0, TAU); c.fill(); c.beginPath(); c.moveTo(-8, -36); c.quadraticCurveTo(-10, -24, -4, -22); c.quadraticCurveTo(3, -23, 3.5, -36); c.closePath(); c.fill(); c.restore();
+  c.restore();
+  limb(-8, -20, P[8], P[9], -1); limb(7, -19, P[4], P[5], 1);
+  // criniera scura sul petto, collare col sonaglio, testa
+  const [nx, ny] = rot(8, -31), Hx = nx + P[1], Hy = ny + P[2] * .3 + Math.max(0, P[2]) * .7, fl = clamp(a - .6, 0, 1.4);
+  c.fillStyle = '#5b2620'; c.beginPath(); c.moveTo(nx - 7, ny - 5); c.quadraticCurveTo(nx - 7 - fl * 2, ny + 5, nx - 1 - fl * 2.5, ny + 9 + Math.sin(t * 6) * .5); c.lineTo(nx + 1, ny + 7); c.lineTo(nx + 3 - fl * 2, ny + 13 + Math.sin(t * 6 + 1) * .6); c.lineTo(nx + 5, ny + 7.5); c.lineTo(nx + 8 - fl, ny + 9); c.quadraticCurveTo(Hx + 10, Hy + 1, Hx + 7, Hy - 5); c.closePath(); c.fill();
+  c.save(); c.translate(Hx, Hy); c.rotate(P[3]); c.translate(-8, 31);
+  c.strokeStyle = '#d9482f'; c.lineWidth = 3; c.beginPath(); c.moveTo(3.4, -31.5); c.quadraticCurveTo(9, -27.4, 15, -29.6); c.stroke(); c.fillStyle = '#ffc24d'; c.beginPath(); c.arc(11.5, -25.6, 3.1, 0, TAU); c.fill(); c.fillStyle = '#7a3a1c'; c.fillRect(10.5, -24.8, 2.1, 1);
+  drawHorn(c, 9, -44, 7.8, 3, true);
+  g = c.createLinearGradient(4, -50, 16, -31); g.addColorStop(0, '#f2ac64'); g.addColorStop(1, '#b45c30'); c.fillStyle = g; c.beginPath(); c.moveTo(3, -40); c.bezierCurveTo(3, -51, 14, -52, 17.5, -45); c.quadraticCurveTo(19.5, -41, 22.6, -38.6); c.bezierCurveTo(25, -36, 23, -31.6, 19, -31.2); c.bezierCurveTo(11, -29, 3, -31, 3, -40); c.fill();
+  c.save(); c.clip(); c.fillStyle = '#fff3e2'; c.beginPath(); c.ellipse(22, -33.6, 6.2, 5.2, -.3, 0, TAU); c.fill(); c.beginPath(); c.ellipse(12, -29.6, 7, 3, 0, 0, TAU); c.fill(); c.restore();
+  c.fillStyle = '#3a1826'; c.beginPath(); c.ellipse(22.6, -37.2, 1.7, 1.25, .5, 0, TAU); c.fill(); c.strokeStyle = '#8a4a3a'; c.lineWidth = 1; c.beginPath(); c.moveTo(22.4, -33.6); c.quadraticCurveTo(20.4, -32.6, 18.8, -33.6); c.stroke();
+  c.fillStyle = '#ffe9cf'; c.beginPath(); c.ellipse(15.2, -40.4, 3.7, shut ? 2.4 : 4.6, .1, 0, TAU); c.fill(); c.fillStyle = '#2a1638'; c.beginPath(); c.ellipse(15.6, -40.2, 2.4, shut ? .45 : 3.6, .08, 0, TAU); c.fill(); if (!shut) { c.fillStyle = '#fff'; c.beginPath(); c.arc(16.5, -41.7, 1, 0, TAU); c.fill(); }
+  c.fillStyle = 'rgba(238,111,76,.5)'; c.beginPath(); c.ellipse(13.6, -34.4, 2.5, 1.4, 0, 0, TAU); c.fill();
+  drawHorn(c, 4.2, -42, 8.7, 3.5);
+  c.fillStyle = '#d98343'; c.beginPath(); c.moveTo(7, -46); c.quadraticCurveTo(7.4, -52.4, 12, -52); c.quadraticCurveTo(16.4, -50.6, 17, -45.6); c.quadraticCurveTo(14.4, -48, 13, -45.4); c.quadraticCurveTo(11.4, -48, 9.8, -45); c.closePath(); c.fill();   // ciuffo sulla fronte
+  const flick = Math.sin(t * 1.3) > .96 ? Math.sin(t * 30) * .25 : 0; c.save(); c.translate(6.4, -41); c.rotate(-.35 - fl * .25 + flick); c.fillStyle = '#b45c30'; c.beginPath(); c.moveTo(1.4, -1.6); c.bezierCurveTo(-3, -4.4, -7.4, -2.6, -8.8, .6); c.bezierCurveTo(-5.4, 3.6, -1, 3.2, 1.4, 1.6); c.closePath(); c.fill(); c.fillStyle = '#ffd9b8'; c.beginPath(); c.ellipse(-3.8, 0, 2.7, 1.1, 0, 0, TAU); c.fill(); c.restore();
+  c.restore();
 }
 // Issohadore: berretta nera, maschera bianca, giubba rossa, scialle ricamato ai fianchi, calzoni bianchi, fune arrotolata
 function drawIsso(c, { S, t, ph, u, a }) {
@@ -343,25 +402,19 @@ function drawHook(c, h, t, hot) {          // anello di ferro battuto sospeso a 
   c.fillStyle = '#3b2b4c'; c.beginPath(); c.moveTo(-17, -20); c.lineTo(-11, -36); c.lineTo(5, -41); c.lineTo(17, -31); c.lineTo(14, -18); c.lineTo(0, -12); c.closePath(); c.fill(); c.fillStyle = '#5d4a6e'; c.beginPath(); c.moveTo(-11, -36); c.lineTo(5, -41); c.lineTo(17, -31); c.lineTo(0, -28); c.closePath(); c.fill();
   c.strokeStyle = hot ? '#ffe2a0' : '#c98f4a'; c.lineWidth = hot ? 5 : 4; c.beginPath(); c.arc(0, 0, 11, 0, TAU); c.stroke(); c.restore();
 }
-let heroKind = 0;                           // 0 Eco, 1 Jana, 2 giovane Mamuthone, 3 Issohadore
-const HERO = .72;                          // grandezza di Eco a schermo; il corpo fisico non cambia
+let heroKind = 0;                           // 0 muflone, 1 Jana, 2 giovane Mamuthone, 3 Issohadore
+const HERO = .72;                          // grandezza dei personaggi a schermo; il corpo fisico non cambia
 function drawHero(c, S, x, y, A, dt, t, day) {
   c.save(); c.translate(x + (S.wall && !S.ground ? Math.sign(S.wall) * 3 : 0), y); c.scale(HERO, HERO); c.translate(-x, -y);
   const run = Math.abs(S.vx) / K.run, f = A.face = lerp(A.face ?? 1, S.face, 1 - Math.exp(-22 * dt)), sq = A.sq || 0, ph = A.phase, dash = S.dash > 0;
   const lean = clamp(S.vx / K.run, -1, 1) * (S.ground ? .14 : .1), wall = S.wall && !S.ground && S.vy > 0, bob = S.ground ? Math.abs(Math.sin(ph)) * -3 * Math.min(1, run) + Math.sin(t * 2.4) * .8 * (1 - Math.min(1, run)) : 0;
   const stretch = clamp(Math.abs(S.vy) / 1900, 0, .22) * (S.ground ? 0 : 1), sx = 1 + sq * .32 - stretch * .7 + (dash ? .4 : 0), sy = 1 - sq * .32 + stretch - (dash ? .22 : 0);
-  // orecchie lunghe come nastri
-  const rot = (px, py) => { const a = lean, X = px * sx * f, Y = py * sy; return [x + X * Math.cos(a) - Y * Math.sin(a), y + bob + X * Math.sin(a) + Y * Math.cos(a)]; };
-  // Pose guidate: due angoli (radice e punta) misurati dalla verticale verso la nuca.
-  // Inseguono la posa giusta senza oscillare, quindi le orecchie non possono arrotolarsi.
+  // Pose guidate: due angoli (radice e punta) misurati dalla verticale verso la nuca, per veli, orecchie e criniera.
+  // Inseguono la posa giusta senza oscillare, quindi niente può arrotolarsi.
   const r1 = Math.min(1, run), pose = dash ? [1.45, 1.6] : S.gliding ? [.95, 1.35] : wall ? [.35, .8] : S.ground ? [lerp(.4, .95, r1), lerp(1.75, 1.65, r1)]
     : [lerp(.55, S.vy < 0 ? 1.15 : .3, clamp(Math.abs(S.vy) / 500, 0, 1)), lerp(1.5, S.vy < 0 ? 2.3 : .55, clamp(Math.abs(S.vy) / 500, 0, 1))];
   if (!earInit) { earA[0] = pose[0]; earA[1] = pose[1]; earInit = true; }
   earA[0] += (pose[0] - earA[0]) * (1 - Math.exp(-13 * dt)); earA[1] += (pose[1] - earA[1]) * (1 - Math.exp(-7 * dt));
-  ears.forEach((e, n) => {
-    [e[0].x, e[0].y] = rot(n ? -4 : 1, -47);
-    for (let i = 1; i < 8; i++) { const u = (i - 1) / 6, a = lerp(earA[0], earA[1], u) + (n ? .2 : 0) + Math.sin(t * 2.2 - u * 1.6 + n) * (.03 + .05 * r1) * u, L = 6.8 - n * .6; e[i].x = e[i - 1].x - Math.sin(a) * L * f; e[i].y = e[i - 1].y - Math.cos(a) * L; }
-  });
   const blink = S.inv > 0 && Math.sin(t * 34) > .3 ? .4 : 1;
   if (!A.plain) {
   drawGlow(c, x, y - 28, 84, '#4a1f52', day * .75);     // di giorno un alone scuro lo stacca dal cielo
@@ -374,30 +427,7 @@ function drawHero(c, S, x, y, A, dt, t, day) {
     c.globalAlpha = blink; c.translate(x, y + bob); c.rotate(lean + (S.gliding ? f * .12 : 0)); c.scale(f * sx, sy);
     [, drawJana, null, drawIsso][heroKind](c, { S, t, ph, u: S.ground ? Math.min(1, run) : 0, a: earA[1], shut: (t % 3.7) < .12 || S.hold > 0 }); c.globalAlpha = 1; c.restore(); return;
   }
-  const ear = (e, n) => {
-    c.beginPath(); const W = i => (i < 1 ? 3.2 : 5.4 * (1 - i / 8.6) + .5);
-    const nrm = i => { const a = e[Math.max(0, i - 1)], b = e[Math.min(7, i + 1)], d = Math.hypot(b.x - a.x, b.y - a.y) || 1; return [-(b.y - a.y) / d, (b.x - a.x) / d]; };
-    const L = [], R = []; for (let i = 0; i < 8; i++) { const q = nrm(i), w = W(i); L.push([e[i].x + q[0] * w, e[i].y + q[1] * w]); R.unshift([e[i].x - q[0] * w, e[i].y - q[1] * w]); }
-    const a = [...L, ...R]; c.moveTo(...a[0]); for (let i = 1; i < a.length - 1; i++) c.quadraticCurveTo(a[i][0], a[i][1], (a[i][0] + a[i + 1][0]) / 2, (a[i][1] + a[i + 1][1]) / 2); c.closePath();
-    const g = c.createLinearGradient(e[0].x, e[0].y, e[7].x, e[7].y); g.addColorStop(0, n ? '#e9cfd2' : '#fff8ec'); g.addColorStop(.6, n ? '#e0a08f' : '#ffd9b8'); g.addColorStop(1, '#ee6f4c'); c.fillStyle = g; c.fill();
-  };
-  c.globalAlpha = blink; ear(ears[1], 1);
-  c.save(); c.translate(x, y + bob); c.rotate(lean + (S.gliding ? f * .12 : 0)); c.scale(f * sx, sy);
-  const leg = (o, col) => { const s = Math.sin(ph + o), u = S.ground ? Math.min(1, run) : 0; let fx = s * 9 * u, fy = -Math.max(0, Math.cos(ph + o)) * 7 * u; if (!S.ground) { fx = (o ? -7 : 6) * (wall ? .3 : 1); fy = S.vy < 0 ? (o ? -1 : -7) : (o ? -5 : -2); } c.strokeStyle = col; c.lineWidth = 5.4; c.lineCap = 'round'; c.beginPath(); c.moveTo(o ? -3 : 3, -13); c.quadraticCurveTo(fx * .5 + 4, -7 + fy * .5, fx + (o ? -2 : 2), -2.5 + fy); c.stroke(); c.beginPath(); c.moveTo(fx + (o ? -2 : 2), -2.5 + fy); c.lineTo(fx + (o ? 2 : 6), -2.5 + fy); c.stroke(); };
-  leg(Math.PI, '#d9b6bd');
-  // coda
-  c.fillStyle = '#ffe3c8'; c.beginPath(); c.moveTo(-6, -16); c.quadraticCurveTo(-19, -18 + Math.sin(t * 5) * 2, -20, -29 + Math.sin(t * 4) * 3); c.quadraticCurveTo(-13, -27, -5, -23); c.fill();
-  let g = c.createLinearGradient(-8, -30, 9, -6); g.addColorStop(0, '#fffaf0'); g.addColorStop(1, '#eac4bd'); c.fillStyle = g; c.beginPath(); c.moveTo(-7, -29); c.bezierCurveTo(-12, -14, -9, -7, 0, -7); c.bezierCurveTo(9, -7, 10, -16, 6, -29); c.closePath(); c.fill();
-  leg(0, '#f6e2dc');
-  // braccio
-  c.strokeStyle = '#fff3e6'; c.lineWidth = 4; c.beginPath(); c.moveTo(2, -25); const as = S.gliding ? [13, -40] : S.ground ? [4 - Math.sin(ph) * 8 * Math.min(1, run), -15] : [11, S.vy < 0 ? -33 : -27]; c.quadraticCurveTo(7, -21, ...as); c.stroke();
-  // testa
-  g = c.createRadialGradient(3, -43, 1, 0, -38, 14); g.addColorStop(0, '#fffdf6'); g.addColorStop(1, '#f1d2c8'); c.fillStyle = g; c.beginPath(); c.moveTo(-9, -41); c.bezierCurveTo(-9, -54, 9, -54, 11, -42); c.bezierCurveTo(14, -37, 13, -33, 9, -31); c.bezierCurveTo(2, -28, -9, -30, -9, -41); c.fill();
-  const bl = (t % 3.7) < .12 || S.hold > 0 ? .12 : 1; c.fillStyle = '#2a1638'; c.beginPath(); c.ellipse(6.4, -39, 2.3, 3.7 * bl, .08, 0, TAU); c.fill(); if (bl === 1) { c.fillStyle = '#fff'; c.beginPath(); c.arc(7.2, -40.6, .9, 0, TAU); c.fill(); }
-  c.fillStyle = 'rgba(238,111,76,.45)'; c.beginPath(); c.ellipse(3, -34.4, 2.6, 1.5, 0, 0, TAU); c.fill();
-  // collare col sonaglio
-  c.strokeStyle = '#d9482f'; c.lineWidth = 3; c.beginPath(); c.moveTo(-7, -29.5); c.quadraticCurveTo(1, -26, 7, -29.5); c.stroke(); c.fillStyle = '#ffc24d'; c.beginPath(); c.arc(3, -25.4 , 3.2, 0, TAU); c.fill(); c.fillStyle = '#7a3a1c'; c.fillRect(2, -24.6, 2.2, 1);
-  c.restore(); ear(ears[0], 0); c.globalAlpha = 1; c.restore();
+  c.globalAlpha = blink; c.translate(x, y); c.scale(f * (dash ? 1.1 : sx), dash ? .96 : sy); drawMuflone(c, { S, A, dt, t, ph, u: S.ground ? Math.min(1, run) : 0, a: earA[1], shut: (t % 3.7) < .12 || S.hold > 0 }); c.globalAlpha = 1; c.restore();
 }
 
 // La scia: un nastro di luce che si assottiglia lungo il percorso degli ultimi istanti

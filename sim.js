@@ -5,7 +5,7 @@ const T = 40, GH = 68, OY = 4, DT = 1 / 120; let GW = 910;   // GW cambia con il
 const SEA = (54 + OY) * T;                 // superficie del mare di nuvole
 const ZX = 326 * T;                        // da qui in poi: la notte dei fuochi
 const WX = [0, 450, 650, 780, 910];         // i tre boschi: colonna d'inizio di ciascuno
-const bw = S => S.who ? 32 : 22, bh = S => S.who ? 46 : 34;   // corpo: 0 = Eco, 1 = Mamuthone
+const bw = S => S.who ? 32 : 22, bh = S => S.who ? 46 : 34;   // corpo: 0 = il personaggio scelto, 1 = Mamuthone
 const ABIL = { DOUBLE: 1, DASH: 2, GLIDE: 4, BRIDGE: 8 };
 
 const MAIN = (() => {
@@ -183,7 +183,7 @@ const K = {
   mam: { run: 232, acc: 2300, jump: 570, charge: 560, chargeT: 40, ring: 70 }, windMam: -80,
   bridge: 2.8, bridgeAhead: 11,            // durata in secondi, punti (da 14 unità) davanti ai piedi
 };
-// Ogni personaggio ha una mossa sua: Eco le pareti e il ponte, la jana l'aria, il giovane Mamuthone la carica e i campanacci,
+// Ogni personaggio ha una mossa sua: il muflone le pareti e il ponte, la jana l'aria, il giovane Mamuthone la carica e i campanacci,
 // l'Issohadore il laccio (sa soha), che prende il posto della scia-ponte
 const HK = [
   { run: 340, gallop: 0, dashT: 19, dbl: 640, slide: 45, glide: 95, flutter: 0, bridge: 4.2, wind: -640 },
@@ -318,7 +318,7 @@ function pullFor(S) {
 function body(S, I) {
   const eco = !S.who, M = K.mam, Q = HK[S.kind], AB = S.mu ? 0 : S.ab, RUN = eco ? Q.run + Q.gallop * Math.max(0, Math.min(1, (S.gal - 40) / 40)) : M.run, PW = bw(S), PH = bh(S);
   S.px = S.x; S.py = S.y;
-  if (S.passive && eco && S.onHead) {      // Eco in spalla segue il Mamuthone
+  if (S.passive && eco && S.onHead) {      // chi sta in spalla segue il Mamuthone
     const nx = S.x + S.o.x - S.o.px, ny = headY(S);
     if (Math.abs(nx - S.o.x) < 26 && !hits(S, nx, ny)) { S.x = nx; S.y = ny; S.vx = S.vy = 0; S.face = S.o.face; S.ground = true; S.brOk = true; S.lastG = S.tick; return; }
     S.onHead = false;
@@ -338,7 +338,7 @@ function body(S, I) {
 
   // scia-ponte: gli ultimi istanti del percorso, più un breve tratto in avanti, diventano solidi
   if (eco && S.tick % 4 === 0) S.path = [...S.path.slice(-32), [S.x, S.y]];
-  if (!eco && bp && !S.ringCd) {           // scuote i campanacci: il ponte di Eco si rinnova
+  if (!eco && bp && !S.ringCd) {           // scuote i campanacci: il ponte del compagno si rinnova
     S.ringCd = M.ring; S.rang = S.t; if (S.brT > 0) S.brT = Q.bridge; emit(S, 'ring');
   }
   if (eco && S.kind === 2 && bp && S.ground && !S.ringCd) {   // i campanacci scacciano i Silenzi e rinnovano ciò che è fatto di suono

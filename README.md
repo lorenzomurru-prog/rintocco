@@ -64,7 +64,7 @@ A Mamoiada i Mamuthones escono la prima volta a gennaio, per i fuochi di Sant'An
 
 | | Mossa |
 |---|---|
-| **Eco** | si aggrappa alle pareti, scia-ponte più duratura |
+| **Muflone** | si aggrappa alle pareti, scia-ponte più duratura |
 | **Jana** | fluttua e plana a lungo, corre un po' più piano |
 | **Mamuthone** | carica più lunga; da terra i campanacci scacciano i Silenzi vicini; doppio salto più basso |
 | **Issohadore** | laccio: dondola agli anelli e tira a sé il grande Mamuthone; non ha la scia-ponte |
